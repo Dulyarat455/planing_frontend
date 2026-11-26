@@ -1,0 +1,192 @@
+<main class="management-page">
+  @if (!isAdmin) {
+    <section class="access-card">
+      <h1>จัดการแม่พิมพ์</h1>
+      <p>กรุณาเข้าสู่ระบบด้วยบัญชี Admin</p>
+      <a routerLink="/signIn">ไปหน้าเข้าสู่ระบบ</a>
+    </section>
+  } @else {
+    <header class="page-header">
+      <h1>จัดการแม่พิมพ์</h1>
+      <button type="button" class="add-button" (click)="openForm(dieDialog)" [disabled]="isLoading || isSaving">
+        <i class="fas fa-plus" aria-hidden="true"></i> เพิ่มแม่พิมพ์
+      </button>
+    </header>
+
+    <section class="list-card" aria-labelledby="die-list-title">
+      <header class="list-header">
+        <div>
+          <h2 id="die-list-title">รายการแม่พิมพ์</h2>
+          @if (!isLoading && !listError) {
+            <p aria-live="polite">
+              @if (hasFilters()) {
+                แสดง {{ filteredDies().length }} จาก {{ dies().length }} รายการ
+              } @else {
+                {{ dies().length }} รายการ
+              }
+            </p>
+          }
+        </div>
+        <button type="button" class="secondary-button" (click)="loadDies()" [disabled]="isLoading || isSaving">
+          <i class="fas fa-sync-alt" aria-hidden="true"></i> รีเฟรช
+        </button>
+      </header>
+
+      @if (saveFeedback; as feedback) {
+        <p class="notice" [class.warning]="!feedback.confirmed" role="status">{{ feedback.text }}</p>
+      }
+      @if (listError) {
+        <p class="notice error" role="alert">{{ listError }}</p>
+      }
+
+      <div class="die-filters" role="group" aria-label="ตัวกรองรายการแม่พิมพ์">
+        <label class="die-name-filter">
+          ค้นหาชื่อแม่พิมพ์
+          <input type="search" autocomplete="off" [ngModel]="nameFilter()" (ngModelChange)="nameFilter.set($event)" />
+        </label>
+        <label>
+          Group
+          <select [ngModel]="groupFilter()" (ngModelChange)="groupFilter.set($event)">
+            <option [ngValue]="null">ทุก Group</option>
+            @for (group of filterOptions().groups; track group.id) {
+              <option [ngValue]="group.id">{{ group.name }}</option>
+            }
+          </select>
+        </label>
+        <label>
+          Machine
+          <select [ngModel]="machineFilter()" (ngModelChange)="machineFilter.set($event)">
+            <option [ngValue]="null">ทุก Machine</option>
+            @for (machine of filterOptions().machines; track machine.id) {
+              <option [ngValue]="machine.id">{{ machine.name }}</option>
+            }
+          </select>
+        </label>
+        <button type="button" class="secondary-button" (click)="clearFilters()" [disabled]="!hasFilters() && !nameFilter()">
+          ล้างตัวกรอง
+        </button>
+      </div>
+
+      <div class="table-scroll" role="region" aria-labelledby="die-list-title" tabindex="0" [attr.aria-busy]="isLoading">
+        <table aria-labelledby="die-list-title">
+          <thead>
+            <tr>
+              <th scope="col">ลำดับ</th>
+              <th scope="col">ชื่อแม่พิมพ์</th>
+              <th scope="col">Group</th>
+              <th scope="col">Machine</th>
+              <th scope="col">จัดการ</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (die of filteredDies(); track die.id; let index = $index) {
+              <tr>
+                <td>{{ index + 1 }}</td>
+                <td class="record-name" [title]="die.name"><strong>{{ die.name }}</strong></td>
+                <td class="record-name" [title]="die.groupNames">{{ die.groupNames }}</td>
+                <td class="record-name" [title]="die.machineNames">{{ die.machineNames }}</td>
+                <td>
+                  <button type="button" class="secondary-button edit-button" (click)="openForm(dieDialog, die)"
+                    [disabled]="isLoading || isSaving" [attr.aria-label]="'แก้ไข ' + die.name">
+                    <i class="fas fa-pen" aria-hidden="true"></i> Edit
+                  </button>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="5" class="empty-state">
+                  @if (isLoading) {
+                    <span role="status">กำลังโหลดรายการแม่พิมพ์...</span>
+                  } @else if (listError) {
+                    ไม่มีรายการให้แสดง
+                  } @else if (dies().length) {
+                    ไม่พบแม่พิมพ์ตามตัวกรอง
+                  } @else {
+                    ยังไม่มีแม่พิมพ์ในรายการ
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <dialog #dieDialog aria-labelledby="die-form-title" (cancel)="isSaving && $event.preventDefault()">
+      <header class="dialog-header">
+        <h2 id="die-form-title">{{ editingDie ? 'แก้ไขแม่พิมพ์' : 'เพิ่มแม่พิมพ์' }}</h2>
+        <button type="button" class="close-button" aria-label="ปิดฟอร์ม" (click)="dieDialog.close()" [disabled]="isSaving">&times;</button>
+      </header>
+      <form (ngSubmit)="saveDie(dieDialog)">
+        <label for="die-name">ชื่อแม่พิมพ์</label>
+        <input id="die-name" name="name" type="text" [(ngModel)]="name" autocomplete="off" autofocus required [readOnly]="isSaving" />
+
+        @if (editMappings.length > 1) {
+          <div class="mapping-field">
+            <label for="die-mapping">คู่ Group และ Machine ที่จะแก้ไข</label>
+            <select id="die-mapping" name="mapping" [ngModel]="editingMapping" (ngModelChange)="selectMapping($event)"
+              [disabled]="isLoadingOptions || isSaving" required>
+              <option [ngValue]="null" disabled>เลือกคู่ที่จะแก้ไข</option>
+              @for (mapping of editMappings; track mapping) {
+                <option [ngValue]="mapping" [disabled]="mapping.id == null">
+                  {{ mapping.Group.name }} / {{ mapping.Machine.name }}{{ mapping.id == null ? ' (ไม่มีรหัสคู่)' : '' }}
+                </option>
+              }
+            </select>
+          </div>
+        }
+
+        <div class="lookup-fields">
+          @for (field of lookups; track field.id) {
+            @let matches = matchingOptions(field);
+            @let showOptions = field.expanded && matches.length > 0;
+            <div class="lookup-field">
+              <label [for]="field.id" [id]="field.id + '-label'">{{ field.label }}</label>
+              <input #lookupInput type="text" role="combobox" [id]="field.id" [value]="field.query"
+                placeholder="พิมพ์เพื่อค้นหา" autocomplete="off" aria-autocomplete="list" aria-required="true"
+                [attr.aria-expanded]="showOptions"
+                [attr.aria-controls]="showOptions ? field.id + '-options' : null"
+                [attr.aria-activedescendant]="showOptions && matches[field.activeIndex] ? field.id + '-option-' + matches[field.activeIndex].id : null"
+                [disabled]="needsMapping || isSaving || isLoadingOptions || !field.options.length"
+                (focus)="field.expanded = !field.selected" (input)="search(field, lookupInput.value)"
+                (blur)="finishSearch(field, lookupInput)" (keydown)="onLookupKey($event, field, lookupInput)" />
+
+              @if (showOptions) {
+                <ul class="lookup-options" [id]="field.id + '-options'" role="listbox" [attr.aria-labelledby]="field.id + '-label'">
+                  @for (option of matches; track option.id; let index = $index) {
+                    <li [id]="field.id + '-option-' + option.id" role="option" [attr.aria-selected]="index === field.activeIndex"
+                      (mousedown)="$event.preventDefault()" (click)="selectOption(field, option, lookupInput)">{{ option.name }}</li>
+                  }
+                </ul>
+              } @else if (field.expanded && field.query.trim()) {
+                <p class="lookup-note" role="status">ไม่พบ {{ field.label }} ที่ตรงกับคำค้น</p>
+              } @else if (field.selected && !isLoadingOptions && !optionsError && !hasSelectedOption(field)) {
+                <p class="lookup-note" role="status">กรุณาเลือก {{ field.label }} ที่เปิดใช้งาน</p>
+              }
+            </div>
+          }
+        </div>
+
+        @if (isLoadingOptions) {
+          <p class="lookup-note" role="status">กำลังโหลดรายการ Group และ Machine...</p>
+        } @else if (optionsError) {
+          <p class="notice error" role="alert">{{ optionsError }}</p>
+          <button type="button" class="secondary-button" (click)="loadOptions()">ลองโหลดใหม่</button>
+        } @else {
+          @for (field of lookups; track field.id) {
+            @if (!field.options.length) {
+              <p class="lookup-note" role="status">ไม่พบ {{ field.label }} ที่เปิดใช้งาน</p>
+            }
+          }
+        }
+
+        <div class="dialog-actions">
+          <button type="button" class="secondary-button" (click)="dieDialog.close()" [disabled]="isSaving">ยกเลิก</button>
+          <button type="submit" class="save-button" [disabled]="!canSave">
+            {{ isSaving ? 'กำลังบันทึก...' : editingDie ? 'บันทึกการแก้ไข' : 'บันทึกแม่พิมพ์' }}
+          </button>
+        </div>
+      </form>
+    </dialog>
+  }
+</main>

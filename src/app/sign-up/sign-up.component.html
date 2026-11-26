@@ -1,0 +1,142 @@
+<main class="users-page">
+  @if (!isAdmin) {
+    <section class="access-card">
+      <span class="access-icon"><i class="fas fa-user-shield" aria-hidden="true"></i></span>
+      <h1>จัดการผู้ใช้งาน</h1>
+      <p>หน้านี้สำหรับผู้ดูแลระบบ กรุณาเข้าสู่ระบบด้วยบัญชี Admin</p>
+      <a routerLink="/signIn">ไปหน้าเข้าสู่ระบบ</a>
+    </section>
+  } @else {
+    <header class="users-hero">
+      <div>
+        <span class="eyebrow">ADMIN / USER MANAGEMENT</span>
+        <h1>จัดการผู้ใช้งาน</h1>
+        <p>ดูรายชื่อและเพิ่มบัญชีพนักงานสำหรับ Planning for Lamination</p>
+      </div>
+      <button type="button" class="add-button" (click)="openForm()"><i class="fas fa-user-plus" aria-hidden="true"></i> เพิ่มผู้ใช้</button>
+    </header>
+
+    <section class="summary-row" aria-label="สรุปผู้ใช้งาน">
+      <div class="summary-card total"><span class="summary-icon"><i class="fas fa-users" aria-hidden="true"></i></span><div><span>ผู้ใช้ทั้งหมด</span><strong>{{ users.length }}</strong></div></div>
+      <div class="summary-card admin"><span class="summary-icon"><i class="fas fa-user-shield" aria-hidden="true"></i></span><div><span>Admin</span><strong>{{ adminCount }}</strong></div></div>
+      <div class="summary-card user"><span class="summary-icon"><i class="fas fa-user" aria-hidden="true"></i></span><div><span>User</span><strong>{{ userCount }}</strong></div></div>
+      <div class="summary-card group"><span class="summary-icon"><i class="fas fa-layer-group" aria-hidden="true"></i></span><div><span>Group ที่พบ</span><strong>{{ groups.length }}</strong></div></div>
+    </section>
+
+    <section class="users-card filter-card" aria-labelledby="filter-heading">
+      <div class="card-heading">
+        <div><h2 id="filter-heading">ตัวกรองผู้ใช้</h2><p>ค้นหาและกรองข้อมูลบัญชีพนักงาน</p></div>
+        <button type="button" class="refresh-button" (click)="resetFilters()"><i class="fas fa-undo" aria-hidden="true"></i> ล้างตัวกรอง</button>
+      </div>
+      <div class="filters">
+        <label>ค้นหาชื่อ / รหัสพนักงาน / RFID
+          <input type="search" [(ngModel)]="keyword" placeholder="ค้นหาผู้ใช้" />
+        </label>
+        <label>สิทธิ์
+          <select [(ngModel)]="roleFilter"><option value="All">ทั้งหมด</option><option value="Admin">Admin</option><option value="User">User</option></select>
+        </label>
+        <label>Group
+          <select [(ngModel)]="groupFilter"><option value="All">ทั้งหมด</option>@for (group of groups; track group.id) { <option [value]="group.id">{{ group.name }}</option> }</select>
+        </label>
+        <label>Section
+          <select [(ngModel)]="sectionFilter"><option value="All">ทั้งหมด</option>@for (section of sections; track section.id) { <option [value]="section.id">{{ section.name }}</option> }</select>
+        </label>
+      </div>
+    </section>
+    <section class="users-card" aria-labelledby="users-heading">
+      <div class="card-heading">
+        <div><h2 id="users-heading">รายชื่อผู้ใช้งาน</h2><p>{{ filteredUsers.length }} รายการ</p></div>
+        <button type="button" class="refresh-button" (click)="loadUsers()" [disabled]="isLoading"><i class="fas fa-sync-alt" aria-hidden="true"></i> รีเฟรช</button>
+      </div>
+      @if (listError) { <p class="notice error" role="alert">{{ listError }}</p> }
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>#</th><th>ชื่อพนักงาน</th><th>รหัสพนักงาน</th><th>RFID</th><th>สิทธิ์</th><th>Group</th><th>Section</th><th>รายละเอียด</th></tr></thead>
+          <tbody>
+            @if (isLoading) {
+              <tr><td colspan="8" class="empty">กำลังโหลดข้อมูล...</td></tr>
+            } @else if (filteredUsers.length === 0) {
+              <tr><td colspan="8" class="empty">{{ listError ? 'ไม่สามารถแสดงรายชื่อได้' : 'ไม่พบผู้ใช้งาน' }}</td></tr>
+            } @else {
+              @for (user of filteredUsers; track user.id; let i = $index) {
+                <tr>
+                  <td>{{ i + 1 }}</td>
+                  <td><div class="name-cell"><span class="avatar">{{ user.name.charAt(0) }}</span><strong>{{ user.name }}</strong></div></td>
+                  <td class="mono">{{ user.empNo }}</td><td><span class="rfid-badge"><i class="fas fa-id-card" aria-hidden="true"></i> {{ user.rfId || '-' }}</span></td>
+                  <td><span class="role-badge" [class.admin]="user.role.toLowerCase() === 'admin'">{{ user.role }}</span></td>
+                  <td>{{ user.groupName || user.groupId || '-' }}</td><td>{{ user.sectionName || user.sectionId || '-' }}</td>
+                  <td><button type="button" class="detail-button" (click)="openDetail(user)"><i class="fas fa-eye" aria-hidden="true"></i> รายละเอียด</button></td>
+                </tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    @if (selectedUser; as user) {
+      <div class="modal-backdrop" (click)="closeDetail()">
+        <section class="detail-dialog" role="dialog" aria-modal="true" aria-labelledby="detail-title" (click)="$event.stopPropagation()">
+          <div class="dialog-heading"><div><span class="eyebrow">MEMBER DETAIL</span><h2 id="detail-title">{{ user.name }}</h2><p>{{ user.empNo }}</p></div><button type="button" class="close-button" aria-label="ปิด" (click)="closeDetail()">&times;</button></div>
+          <dl class="detail-grid">
+            <div><dt>รหัสพนักงาน</dt><dd>{{ user.empNo }}</dd></div>
+            <div><dt>RFID</dt><dd>{{ user.rfId || '-' }}</dd></div>
+            <div><dt>สิทธิ์</dt><dd>{{ user.role }}</dd></div>
+            <div><dt>สถานะ</dt><dd>{{ user.status === 'use' ? 'ใช้งาน' : user.status }}</dd></div>
+            <div><dt>Group</dt><dd>{{ user.groupName || '-' }}</dd></div>
+            <div><dt>Section</dt><dd>{{ user.sectionName || '-' }}</dd></div>
+          </dl>
+          <div class="dialog-actions"><button type="button" class="cancel-button" (click)="closeDetail()">ปิด</button></div>
+        </section>
+      </div>
+    }
+
+    @if (showForm) {
+      <div class="modal-backdrop" (click)="closeForm()">
+        <section class="form-dialog" role="dialog" aria-modal="true" aria-labelledby="create-title" (click)="$event.stopPropagation()">
+          <div class="dialog-heading"><div><span class="eyebrow">NEW ACCOUNT</span><h2 id="create-title">เพิ่มผู้ใช้งาน</h2></div><button type="button" class="close-button" aria-label="ปิด" (click)="closeForm()">&times;</button></div>
+          <form (ngSubmit)="createUser()" #userForm="ngForm">
+            <div class="form-grid">
+              <label>ชื่อพนักงาน <input name="name" type="text" autocomplete="off" required [(ngModel)]="name" /></label>
+              <label>รหัสพนักงาน <input name="empNo" type="text" autocomplete="off" required [(ngModel)]="empNo" /></label>
+              <label>รหัสผ่าน <input name="password" type="password" autocomplete="new-password" required [(ngModel)]="password" /></label>
+              <label>ยืนยันรหัสผ่าน <input name="confirmPassword" type="password" autocomplete="new-password" required [(ngModel)]="confirmPassword" /></label>
+              <label>รหัสบัตร RFID <input name="rfId" type="text" autocomplete="off" required [(ngModel)]="rfId" /></label>
+              <label>สิทธิ์ <select name="role" [(ngModel)]="role"><option value="User">User</option><option value="Admin">Admin</option></select></label>
+              <label>Group
+                <select name="groupId" required [(ngModel)]="groupId" [disabled]="isSaving || !groupOptions.length">
+                  <option [ngValue]="null" disabled>เลือก Group</option>
+                  @for (group of groupOptions; track group.id) {
+                    <option [ngValue]="group.id">{{ group.name }}</option>
+                  }
+                </select>
+              </label>
+              <label>Section
+                <select name="sectionId" required [(ngModel)]="sectionId" [disabled]="isSaving || !sectionOptions.length">
+                  <option [ngValue]="null" disabled>เลือก Section</option>
+                  @for (section of sectionOptions; track section.id) {
+                    <option [ngValue]="section.id">{{ section.name }}</option>
+                  }
+                </select>
+              </label>
+            </div>
+            @if (isLoadingOptions) {
+              <p class="field-note" role="status">กำลังโหลดรายการ Group และ Section...</p>
+            } @else if (optionsError) {
+              <p class="notice error" role="alert">{{ optionsError }}</p>
+              <button type="button" class="refresh-button retry-button" (click)="loadMembershipOptions()">ลองโหลดใหม่</button>
+            } @else {
+              @if (!groupOptions.length) { <p class="field-note" role="status">ไม่พบ Group ที่เปิดใช้งาน</p> }
+              @if (!sectionOptions.length) { <p class="field-note" role="status">ไม่พบ Section ที่เปิดใช้งาน</p> }
+            }
+            @if (error) { <p class="notice error" role="alert">{{ error }}</p> }
+            <div class="dialog-actions">
+              <button type="button" class="cancel-button" (click)="closeForm()" [disabled]="isSaving">ยกเลิก</button>
+              <button type="submit" class="save-button" [disabled]="isSaving || isLoadingOptions || groupId === null || sectionId === null || userForm.invalid">{{ isSaving ? 'กำลังบันทึก...' : 'บันทึกผู้ใช้' }}</button>
+            </div>
+          </form>
+        </section>
+      </div>
+    }
+  }
+</main>

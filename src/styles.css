@@ -1,0 +1,19 @@
+* { box-sizing: border-box; }
+:root {
+  --factory-navy: #17344f;
+  --factory-blue: #2c70b6;
+  --factory-teal: #168d94;
+  --factory-amber: #e89a38;
+  --factory-canvas: #eef3f8;
+}
+@font-face {
+  font-family: "Noto Sans Thai Local";
+  src: url("/fonts/noto-sans-thai/NotoSansThai.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+html, body { margin: 0; min-height: 100%; }
+body { font-family: "Noto Sans Thai Local", sans-serif; background: var(--factory-canvas); }
+button, input, select, textarea { font: inherit; }
+.swal2-container.planning-user-alert { z-index: 1300; }

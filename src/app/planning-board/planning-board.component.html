@@ -1,0 +1,938 @@
+<main class="page" [attr.inert]="isBoardFullscreen && fullscreenPanel === 'image' ? '' : null">
+  <div class="heading">
+    <div>
+      <div class="eyebrow">PRODUCTION PLANNING <span></span> LAMINATION</div>
+      <h1>Planning for Lamination</h1>
+      <p>ภาพรวมแผนการผลิตและสถานะเครื่องจักรจากบอร์ดหน้างาน</p>
+    </div>
+    <div class="heading-actions">
+      <span class="demo"><i class="fas fa-flask"></i> Mockup data</span
+      ><button class="btn secondary" type="button" (click)="showMetrics = true">
+        <i class="fas fa-pen"></i> แก้ไขผลการผลิต
+      </button>
+      <button class="btn secondary open-image-manager" type="button" (click)="openImageManager(boardImageManager)">
+        <i class="fas fa-image" aria-hidden="true"></i> แนบรูปเต็มจอ
+      </button>
+    </div>
+  </div>
+  <section class="metric-grid" aria-label="สรุปการผลิต">
+    <div class="metric blue">
+      <div class="metric-label">
+        Target Shot <i class="fas fa-bullseye"></i>
+      </div>
+      <div class="metric-number">
+        {{ metrics.targetShot | number : "1.0-0" }} <small>K Shot</small>
+      </div>
+      <div class="metric-caption">เป้าหมายการผลิต</div>
+    </div>
+    <div class="metric orange">
+      <div class="metric-label">
+        Output Shot <i class="fas fa-chart-line"></i>
+      </div>
+      <div class="metric-number">
+        {{ metrics.outputShot | number : "1.1-1" }} <small>K / Day</small>
+      </div>
+      <div class="metric-caption">ผลผลิตวันนี้</div>
+    </div>
+    <div class="metric green">
+      <div class="metric-label">
+        Efficiency / Day <i class="fas fa-tachometer-alt"></i>
+      </div>
+      <div class="metric-number">
+        {{ metrics.efficiency | number : "1.1-1" }} <small>%</small>
+      </div>
+      <div class="metric-caption">ประสิทธิภาพรายวัน</div>
+    </div>
+    <div class="metric purple">
+      <div class="metric-label">
+        Machine status <i class="fas fa-industry"></i>
+      </div>
+      <div class="metric-number">
+        {{ runningCount }} <small>/ {{ plans.length }} เครื่อง</small>
+      </div>
+      <div class="metric-caption">
+        ผลิต {{ runningCount }} · ตรวจสอบ {{ attentionCount }} · ว่าง
+        {{ idleCount }}
+      </div>
+    </div>
+  </section>
+  <section class="results" aria-label="ผลผลิต Stator และ Rotor">
+    <div class="results-heading">
+      <i class="fas fa-chart-bar"></i>
+      <div><strong>RESULT</strong><small>Production / Day</small></div>
+    </div>
+    <div class="result">
+      <b>STATOR</b
+      ><span
+        >Target <strong>{{ metrics.targetStator | number : "1.0-1" }}</strong> K
+        / Day</span
+      ><span
+        >Actual
+        <strong class="actual">{{
+          metrics.actualStator | number : "1.0-1"
+        }}</strong>
+        K / Day</span
+      >
+    </div>
+    <div class="result">
+      <b>ROTOR</b
+      ><span
+        >Target <strong>{{ metrics.targetRotor | number : "1.0-1" }}</strong> K
+        / Day</span
+      ><span
+        >Actual
+        <strong class="actual">{{
+          metrics.actualRotor | number : "1.0-1"
+        }}</strong>
+        K / Day</span
+      >
+    </div>
+  </section>
+  <div class="content-grid">
+    <aside class="tasks panel" [class.tasks-expanded]="isBoardFullscreen && fullscreenPanel === 'tasks'" [attr.inert]="isBoardFullscreen && fullscreenPanel === 'board' ? '' : null" aria-label="โน้ตงานรอและรายการติดตาม">
+      <div class="panel-head">
+        <div>
+          <div class="kicker"><i class="fas fa-thumbtack" aria-hidden="true"></i> SIDE NOTES</div>
+          <h2>งานรอและรายการติดตาม</h2>
+          <p>ตารางติดตามงานจากบอร์ดหน้างาน</p>
+        </div>
+        <div class="tasks-head-actions">
+          <span class="note-total" [attr.aria-label]="tasks.length + ' รายการ'">{{ tasks.length }}</span>
+          @if (isBoardFullscreen && fullscreenPanel === 'tasks') {
+            <ng-container [ngTemplateOutlet]="fullscreenPanelMenu" [ngTemplateOutletContext]="{ menuId: 'tasks-panel-menu' }" />
+          }
+          @if (isBoardFullscreen && fullscreenPanel === 'tasks') {
+            <button type="button" class="tasks-fullscreen-button" aria-label="ออกจากโหมดเต็มจอ" (click)="toggleTasksFullscreen()"><i class="fas fa-compress" aria-hidden="true"></i><span>ออกจากเต็มจอ</span></button>
+          }
+        </div>
+      </div>
+      @for(section of taskGroups; track section.type){
+      <div class="task-section" [class]="'task-section task-section--' + section.type">
+        <div class="task-title">
+          <div class="task-title-copy">
+            <h3>{{ section.title }}</h3>
+            <small>{{ section.subtitle }}</small>
+          </div>
+          <span class="task-count" [attr.aria-label]="tasksOf(section.type).length + ' รายการ'">{{ tasksOf(section.type).length }}</span>
+          <button
+            type="button"
+            class="add"
+            [attr.aria-label]="'เพิ่มรายการ ' + section.title"
+            (click)="openTask(section.type)"
+          >
+            <i class="fas fa-plus"></i>
+          </button>
+        </div>
+        <div class="task-table-wrap">
+          <table class="task-table" [attr.aria-label]="section.title">
+            <thead><tr>
+              @for(column of section.columns; track column.key){<th scope="col">{{ column.label }}</th>}
+            </tr></thead>
+            <tbody>
+              @for(task of tasksOf(section.type); track task.id){
+                <tr class="task-row" tabindex="0" role="button" [attr.aria-label]="'แก้ไขรายการ ' + section.title" (click)="openTask(section.type, task)" (keydown.enter)="openTask(section.type, task)" (keydown.space)="$event.preventDefault(); openTask(section.type, task)">
+                  @for(column of section.columns; track column.key){<td [title]="task.values[column.key]">{{ task.values[column.key] }}</td>}
+                </tr>
+              }
+              @for(slot of emptyTaskRows(section.type); track slot){
+                <tr class="task-blank" aria-hidden="true">
+                  @for(column of section.columns; track column.key){<td></td>}
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+      }
+    </aside>
+    <section class="board panel" [class.board-expanded]="isBoardFullscreen && fullscreenPanel === 'board'" [attr.inert]="isBoardFullscreen && fullscreenPanel === 'tasks' ? '' : null">
+      <div class="board-rail">
+        <span class="rail-light green"></span
+        ><span class="rail-light amber"></span
+        ><span class="rail-light blue"></span
+        ><span class="rail-label">LAMINATION · PRODUCTION BOARD</span
+        ><span class="rail-bolt">✳</span>
+      </div>
+      <div class="panel-head">
+        <div>
+          <div class="kicker">LIVE BOARD <span class="dot"></span></div>
+          <h2>ตารางแผนเครื่องจักร</h2>
+          <p>เลือกช่องที่ต้องการเพื่อแก้ข้อมูลทีละรายการ</p>
+        </div>
+        <div class="board-actions">
+          @if (isBoardFullscreen && fullscreenPanel === 'board') {
+            <ng-container [ngTemplateOutlet]="fullscreenPanelMenu" [ngTemplateOutletContext]="{ menuId: 'board-panel-menu' }" />
+          }
+          <span class="count">{{ visiblePlans.length }} เครื่อง</span
+          ><button
+            type="button"
+            class="fullscreen-button"
+            (click)="toggleBoardFullscreen()"
+            [attr.aria-label]="
+              isBoardFullscreen ? 'ออกจากโหมดเต็มจอ' : 'เปิดตารางเต็มจอ'
+            "
+          >
+            <i
+              class="fas"
+              [class.fa-expand]="!isBoardFullscreen"
+              [class.fa-compress]="isBoardFullscreen"
+            ></i
+            ><span>{{
+              isBoardFullscreen ? "ออกจากเต็มจอ" : "เปิดเต็มจอ"
+            }}</span>
+          </button>
+        </div>
+      </div>
+      <div class="board-legend">
+        <span><i class="legend-pin green"></i> กำลังผลิต</span
+        ><span><i class="legend-pin amber"></i> ต้องตรวจสอบ</span
+        ><span><i class="legend-pin gray"></i> ว่าง</span
+        ><span class="legend-hint"
+          ><i class="fas fa-mouse-pointer"></i> คลิกช่องเพื่อแก้ไข</span
+        >
+      </div>
+      <div class="filters">
+        <label class="search"
+          ><i class="fas fa-search"></i
+          ><input
+            type="search"
+            [(ngModel)]="search"
+            placeholder="ค้นหาเครื่องจักรหรือรหัสงาน..."
+            aria-label="ค้นหาเครื่องจักรหรือรหัสงาน" /></label
+        ><select [(ngModel)]="group" aria-label="กลุ่มเครื่องจักร">
+          <option value="all">ทุกกลุ่มเครื่อง</option>
+          <option value="A">กลุ่ม A</option>
+          <option value="B">กลุ่ม B</option>
+          <option value="C">กลุ่ม C</option></select
+        ><select [(ngModel)]="statusFilter" aria-label="สถานะเครื่องจักร">
+          <option value="all">ทุกสถานะ</option>
+          <option value="running">กำลังผลิต</option>
+          <option value="waiting">รอเริ่มงาน</option>
+          <option value="attention">ต้องตรวจสอบ</option>
+          <option value="idle">ว่าง</option>
+        </select>
+      </div>
+      <div class="table-wrap">
+        <table class="whiteboard-table">
+          <thead>
+            <tr>
+              <th>M/C NO.</th>
+              <th>STAMPING</th>
+              <th>SPEED <small>SPM</small></th>
+              <th>QC</th>
+              <th>STAND BY 1</th>
+              <th>SORT 1</th>
+              <th>STAND BY 2</th>
+              <th>SORT 2</th>
+              <th>BAL.</th>
+              <th>STATUS</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for(plan of visiblePlans; track plan.machine){
+            <tr
+              [class.row-waiting]="plan.status === 'waiting'"
+              [class.row-attention]="plan.status === 'attention'"
+              [class.row-idle]="plan.status === 'idle'"
+            >
+              <th scope="row" class="machine-head">
+                <span class="machine-display"
+                  ><span
+                    class="machine-tag"
+                    [class.is-idle]="plan.status === 'idle'"
+                    ><span
+                      class="magnet"
+                      [class.warn]="
+                        plan.status === 'attention' || plan.status === 'waiting'
+                      "
+                      [class.waiting]="plan.status === 'waiting'"
+                      [class.off]="plan.status === 'idle'"
+                    ></span
+                    >{{ plan.machine }}</span
+                  >@if(isBoardFullscreen && plan.status==='running'){
+                  <svg
+                    class="press-machine"
+                    viewBox="0 0 80 60"
+                    aria-hidden="true"
+                    focusable="false"
+                  >
+                    <rect
+                      x="6"
+                      y="56"
+                      width="68"
+                      height="4"
+                      rx="2"
+                      fill="#284b59"
+                    />
+                    <rect
+                      x="8"
+                      y="14"
+                      width="11"
+                      height="43"
+                      rx="2"
+                      fill="#3a7a8b"
+                      stroke="#244f60"
+                      stroke-width="1.5"
+                    />
+                    <rect
+                      x="61"
+                      y="14"
+                      width="11"
+                      height="43"
+                      rx="2"
+                      fill="#3a7a8b"
+                      stroke="#244f60"
+                      stroke-width="1.5"
+                    />
+                    <rect
+                      x="5"
+                      y="4"
+                      width="70"
+                      height="17"
+                      rx="5"
+                      fill="#3b8194"
+                      stroke="#244f60"
+                      stroke-width="2"
+                    />
+                    <rect
+                      x="13"
+                      y="8"
+                      width="34"
+                      height="7"
+                      rx="2"
+                      fill="#79b4be"
+                    />
+                    <circle cx="17" cy="11.5" r="1.5" fill="#deeee9" />
+                    <circle cx="23" cy="11.5" r="1.5" fill="#deeee9" />
+                    <g class="press-flywheel">
+                      <circle
+                        cx="63"
+                        cy="12"
+                        r="8"
+                        fill="#f1a84b"
+                        stroke="#b86e33"
+                        stroke-width="2"
+                      />
+                      <path
+                        d="M63 5v14M56 12h14M58 7l10 10M68 7 58 17"
+                        stroke="#ffe3ae"
+                        stroke-width="1.5"
+                      />
+                      <circle cx="63" cy="12" r="2" fill="#a85e2d" />
+                    </g>
+                    <rect
+                      x="34"
+                      y="20"
+                      width="12"
+                      height="5"
+                      rx="2"
+                      fill="#254b60"
+                    />
+                    <g class="press-moving">
+                      <rect
+                        x="35"
+                        y="24"
+                        width="10"
+                        height="13"
+                        rx="2"
+                        fill="#538ea2"
+                        stroke="#285667"
+                        stroke-width="1"
+                      />
+                      <rect
+                        x="27"
+                        y="37"
+                        width="26"
+                        height="7"
+                        rx="2"
+                        fill="#335e72"
+                        stroke="#244a59"
+                        stroke-width="1"
+                      />
+                    </g>
+                    <rect
+                      class="press-sheet"
+                      x="29"
+                      y="48"
+                      width="22"
+                      height="4"
+                      rx="1.5"
+                      fill="#f3a258"
+                    />
+                    <rect
+                      x="22"
+                      y="52"
+                      width="36"
+                      height="5"
+                      rx="1"
+                      fill="#739ba6"
+                      stroke="#355c67"
+                      stroke-width="1"
+                    />
+                    <path
+                      class="press-impact"
+                      d="M57 40l3-4-1 5 5-1-4 3 2 4-4-2-3 3 1-5-4-2z"
+                      fill="#f5bd52"
+                    />
+                  </svg>
+                  } @if(plan.status!=='running'){<span
+                    class="machine-state-icon"
+                    [class.waiting]="plan.status === 'waiting'"
+                    [class.attention]="plan.status === 'attention'"
+                    [class.idle]="plan.status === 'idle'"
+                    aria-hidden="true"
+                    ><i
+                      class="fas"
+                      [class.fa-hourglass-half]="plan.status === 'waiting'"
+                      [class.fa-exclamation-triangle]="
+                        plan.status === 'attention'
+                      "
+                      [class.fa-pause-circle]="plan.status === 'idle'"
+                    ></i></span
+                  >}</span
+                >
+              </th>
+              <td>
+                <button
+                  type="button"
+                  class="board-cell marker-blue"
+                  (click)="openCell($event, plan, 'stamping')"
+                  [attr.aria-label]="'แก้ไข Stamping เครื่อง ' + plan.machine"
+                >
+                  {{ plan.stamping || "＋ เขียนงาน" }}
+                </button>
+              </td>
+              <td class="speed-column">
+                <button
+                  type="button"
+                  class="board-cell speed-button marker-blue"
+                  (click)="openCell($event, plan, 'speed')"
+                  [attr.aria-label]="'แก้ไข Speed เครื่อง ' + plan.machine"
+                >
+                  {{ plan.speed ?? "＋" }}</button
+                ><button
+                  type="button"
+                  class="speed-target marker-green"
+                  (click)="openCell($event, plan, 'targetSpeed')"
+                  [attr.aria-label]="
+                    'แก้ไข Target speed เครื่อง ' + plan.machine
+                  "
+                >
+                  เป้า {{ plan.targetSpeed ?? "＋" }}
+                </button>
+              </td>
+              <td>
+                <button
+                  type="button"
+                  class="board-cell"
+                  (click)="openCell($event, plan, 'qc')"
+                  [attr.aria-label]="'แก้ไข QC เครื่อง ' + plan.machine"
+                >
+                  <span class="qc" [class.wait]="plan.qc && plan.qc !== 'OK'">{{
+                    plan.qc || "＋"
+                  }}</span>
+                </button>
+              </td>
+              <td>
+                <button
+                  type="button"
+                  class="board-cell marker-blue"
+                  (click)="openCell($event, plan, 'standby1')"
+                  [attr.aria-label]="'แก้ไข Stand By 1 เครื่อง ' + plan.machine"
+                >
+                  {{ plan.standby1 || "＋ เขียนงาน" }}
+                </button>
+              </td>
+              <td>
+                <button
+                  type="button"
+                  class="board-cell"
+                  (click)="openCell($event, plan, 'sorting1')"
+                  [attr.aria-label]="
+                    'แก้ไข Sorting Case 1 เครื่อง ' + plan.machine
+                  "
+                >
+                  <span class="sort magnet-sort" [class.done]="plan.sorting1"
+                    ><i class="fas fa-check"></i
+                  ></span>
+                </button>
+              </td>
+              <td>
+                <button
+                  type="button"
+                  class="board-cell marker-blue"
+                  (click)="openCell($event, plan, 'standby2')"
+                  [attr.aria-label]="'แก้ไข Stand By 2 เครื่อง ' + plan.machine"
+                >
+                  {{ plan.standby2 || "＋ เขียนงาน" }}
+                </button>
+              </td>
+              <td>
+                <button
+                  type="button"
+                  class="board-cell"
+                  (click)="openCell($event, plan, 'sorting2')"
+                  [attr.aria-label]="
+                    'แก้ไข Sorting Case 2 เครื่อง ' + plan.machine
+                  "
+                >
+                  <span class="sort magnet-sort" [class.done]="plan.sorting2"
+                    ><i class="fas fa-check"></i
+                  ></span>
+                </button>
+              </td>
+              <td>
+                <button
+                  type="button"
+                  class="board-cell marker-red"
+                  (click)="openCell($event, plan, 'balance')"
+                  [attr.aria-label]="'แก้ไข Balance เครื่อง ' + plan.machine"
+                >
+                  {{ plan.balance || "＋" }}
+                </button>
+              </td>
+              <td>
+                <button
+                  type="button"
+                  class="board-cell"
+                  (click)="openCell($event, plan, 'status')"
+                  [attr.aria-label]="'แก้ไขสถานะเครื่อง ' + plan.machine"
+                >
+                  <span
+                    class="status"
+                    [class.running]="plan.status === 'running'"
+                    [class.waiting]="plan.status === 'waiting'"
+                    [class.attention]="plan.status === 'attention'"
+                    [class.idle]="plan.status === 'idle'"
+                    >{{ statusLabel(plan.status) }}</span
+                  >
+                </button>
+              </td>
+            </tr>
+            } @if(visiblePlans.length===0){
+            <tr>
+              <td colspan="10" class="empty">ไม่พบข้อมูลที่ตรงกับการค้นหา</td>
+            </tr>
+            } @for(slot of placeholderSlots; track slot){
+            <tr class="placeholder-row">
+              <th scope="row" class="machine-head">
+                <span class="machine-tag is-idle">—</span>
+              </th>
+              <td colspan="9">
+                ช่องสำหรับเครื่องที่ {{ plans.length + slot }} ·
+                รอระบุรหัสเครื่อง
+              </td>
+            </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="board-bottom-rail">
+        <span class="marker-cap blue"></span><span class="marker-cap red"></span
+        ><span class="marker-cap green"></span>
+        <div class="panel-foot">
+          <i class="fas fa-info-circle"></i>
+          ข้อมูลตัวอย่างบันทึกเฉพาะบนเบราว์เซอร์เครื่องนี้
+        </div>
+      </div>
+    </section>
+
+  </div>
+  <div class="reference">
+    <i class="fas fa-clock"></i><b>ค่าอ้างอิงจากบอร์ด</b
+    ><span>Setup Die Family 50 นาที</span><span>Die Single 40 นาที</span
+    ><span>Stator Family 450 SPM</span
+    ><span>Stator Single / Rotor 500 SPM</span>
+  </div>
+</main>
+
+<dialog #boardImageManager class="board-image-manager" aria-labelledby="image-manager-title" (close)="closeBoardImagePreview()">
+  <header class="board-image-manager-header">
+    <h2 id="image-manager-title">จัดการรูปเต็มจอ</h2>
+    <button type="button" class="close" aria-label="ปิดหน้าต่าง" (click)="boardImageManager.close()" autofocus>×</button>
+  </header>
+  <div class="board-image-manager-body">
+    <div class="board-image-manager-toolbar">
+      <input #boardImageInput type="file" [accept]="boardImageAccept" (change)="uploadBoardImage(boardImageInput)" hidden />
+      <button class="btn primary" type="button" [disabled]="isUploadingImage || deletingImageId !== null" (click)="chooseBoardImage(boardImageInput)">
+        <i class="fas fa-plus" aria-hidden="true"></i> {{ isUploadingImage ? 'กำลังเพิ่ม…' : 'เพิ่มรูป' }}
+      </button>
+      <span>JPG, PNG, WebP · ไม่เกิน 10 MB ต่อรูป</span>
+    </div>
+    @if (imageManagerMessage) {
+      <p class="image-manager-status" role="status">{{ imageManagerMessage }}</p>
+    }
+    @if (isLoadingImageList) {
+      <p role="status">กำลังโหลดรายการรูป…</p>
+    } @else if (imageListError) {
+      <p role="status">{{ imageListError }}</p>
+      <button class="btn secondary" type="button" (click)="loadBoardImages()">ลองใหม่</button>
+    } @else if (boardImages.length) {
+      @if (boardImages.length > 1) {
+        <p class="board-image-order-hint">รูปบนสุดจะแสดงก่อนตอนวน</p>
+      }
+      <ul class="board-image-list" aria-label="รูปที่แนบตามลำดับการแสดง">
+        @for (image of boardImages; track image.id) {
+          <li [class.image-row-moved]="lastMovedBoardImageId === image.id">
+            <div class="board-image-reorder" role="group" [attr.aria-label]="'จัดลำดับ ' + image.name">
+              <button class="btn secondary move-board-image-up" type="button" [disabled]="$first" title="เลื่อนขึ้น"
+                [attr.aria-label]="'เลื่อนขึ้น ' + image.name" (click)="moveBoardImage(image.id, -1)">
+                <i class="fas fa-arrow-up" aria-hidden="true"></i>
+              </button>
+              <button class="btn secondary move-board-image-down" type="button" [disabled]="$last" title="เลื่อนลง"
+                [attr.aria-label]="'เลื่อนลง ' + image.name" (click)="moveBoardImage(image.id, 1)">
+                <i class="fas fa-arrow-down" aria-hidden="true"></i>
+              </button>
+            </div>
+            <span>{{ image.name }}</span>
+            <div class="board-image-row-actions">
+              <button class="btn secondary preview-board-image" type="button" [attr.aria-expanded]="boardImagePreview?.imageId === image.id"
+                [attr.aria-label]="(boardImagePreview?.imageId === image.id ? 'ซ่อนรูป ' : 'ดูรูป ') + image.name" (click)="toggleBoardImagePreview(image)">
+                {{ boardImagePreview?.imageId === image.id ? 'ซ่อนรูป' : 'ดูรูป' }}
+              </button>
+              <button class="btn secondary delete-board-image" type="button" [disabled]="isUploadingImage || deletingImageId !== null"
+                [attr.aria-label]="'ลบรูป ' + image.name" (click)="deleteBoardImage(image)">
+                {{ deletingImageId === image.id ? 'กำลังลบ…' : 'ลบ' }}
+              </button>
+            </div>
+            @if (boardImagePreview; as preview) {
+              @if (preview.imageId === image.id) {
+                <div class="board-image-preview">
+                  @if (preview.url; as imageUrl) {
+                    <img [src]="imageUrl" [alt]="image.name" (error)="onBoardImagePreviewError(preview)" />
+                  } @else {
+                    <p role="status">{{ preview.error || 'กำลังโหลดรูป…' }}</p>
+                  }
+                </div>
+              }
+            }
+          </li>
+        }
+      </ul>
+    } @else {
+      <p role="status">ยังไม่มีรูปแนบ</p>
+    }
+  </div>
+</dialog>
+
+<ng-template #fullscreenPanelMenu let-menuId="menuId">
+  <div class="panel-menu">
+    <button type="button" class="panel-menu-button" [class.is-playing]="isAutoPlaying"
+      [attr.title]="isAutoPlaying ? 'คลิกหน้าจอเพื่อหยุดการวน' : 'เลือกแผงและตั้งเวลาวนอัตโนมัติ'"
+      [attr.aria-controls]="menuId" [attr.aria-expanded]="showFullscreenMenu" (click)="toggleFullscreenMenu()">
+      <i class="fas" [class.fa-bars]="!isAutoPlaying" [class.fa-sync-alt]="isAutoPlaying" aria-hidden="true"></i> {{ isAutoPlaying ? 'กำลังวน' : 'Menu Panel' }}
+    </button>
+    @if (showFullscreenMenu) {
+      <div [id]="menuId" class="panel-menu-options" role="group" aria-label="เลือกแผงเต็มจอ">
+        <button type="button" [class.active]="fullscreenPanel === 'board'" [attr.aria-current]="fullscreenPanel === 'board' ? 'true' : null" (click)="selectFullscreenPanel('board')"><i class="fas fa-th-large" aria-hidden="true"></i> ตารางแผนเครื่องจักร</button>
+        <button type="button" [class.active]="fullscreenPanel === 'tasks'" [attr.aria-current]="fullscreenPanel === 'tasks' ? 'true' : null" (click)="selectFullscreenPanel('tasks')"><i class="fas fa-clipboard-list" aria-hidden="true"></i> งานรอและรายการติดตาม</button>
+        <button type="button" [class.active]="fullscreenPanel === 'image'" [attr.aria-current]="fullscreenPanel === 'image' ? 'true' : null" (click)="selectFullscreenPanel('image')"><i class="fas fa-image" aria-hidden="true"></i> รูปแนบ</button>
+        <div class="panel-autoplay-settings">
+          <div class="panel-autoplay-title"><i class="fas fa-sync-alt" aria-hidden="true"></i> วนอัตโนมัติ</div>
+          <label>ตารางเครื่องจักร <span>วินาที</span><input type="number" min="1" max="3600" step="1" inputmode="numeric" aria-label="เวลาค้างที่ตารางเครื่องจักรเป็นวินาที" [(ngModel)]="boardDurationSeconds" /></label>
+          <label>งานรอและรายการติดตาม <span>วินาที</span><input type="number" min="1" max="3600" step="1" inputmode="numeric" aria-label="เวลาค้างที่งานรอและรายการติดตามเป็นวินาที" [(ngModel)]="tasksDurationSeconds" /></label>
+          @if (isLoadingImageList) {
+            <small role="status">กำลังโหลดรายการรูป…</small>
+          } @else if (imageListError) {
+            <small role="status">{{ imageListError }}</small>
+          } @else if (boardImages.length) {
+            <label class="image-duration-picker">
+              เลือกรูป
+              <select [ngModel]="imageDurationSettingId" (ngModelChange)="selectImageDurationSetting($event)">
+                @for (image of boardImages; track image.id) {
+                  <option [value]="image.id">{{ $index + 1 }}. {{ image.name }}</option>
+                }
+              </select>
+            </label>
+            <label>เวลาค้างของรูป <span>วินาที</span><input type="number" min="1" max="3600" step="1" inputmode="numeric" aria-label="เวลาค้างของรูปที่เลือกเป็นวินาที" [formControl]="imageDurationControl" /></label>
+          } @else {
+            <small>ยังไม่มีรูปแนบ</small>
+          }
+          <button type="button" class="panel-autoplay-start" [disabled]="!canStartAutoPlay" (click)="startAutoPlay($event)">
+            <i class="fas fa-play" aria-hidden="true"></i> เริ่มวน
+          </button>
+          <small>คลิกหรือแตะหน้าจอเพื่อหยุด ต้องกดเริ่มวนใหม่</small>
+        </div>
+      </div>
+    }
+  </div>
+</ng-template>
+
+@if (isBoardFullscreen && fullscreenPanel === 'image') {
+  <section class="board-image-expanded" aria-labelledby="board-image-title">
+    <header class="board-image-header">
+      <h2 id="board-image-title">รูปแนบ</h2>
+      <div class="board-image-actions">
+        <ng-container [ngTemplateOutlet]="fullscreenPanelMenu" [ngTemplateOutletContext]="{ menuId: 'image-panel-menu' }" />
+        <button type="button" class="panel-menu-button" [disabled]="isLoadingImageList" (click)="loadBoardImages()" aria-label="โหลดรูปใหม่" title="โหลดรูปใหม่">
+          <i class="fas fa-sync-alt" aria-hidden="true"></i>
+        </button>
+        <button type="button" class="panel-menu-button" (click)="toggleBoardFullscreen()" aria-label="ออกจากโหมดเต็มจอ" title="ออกจากโหมดเต็มจอ">
+          <i class="fas fa-compress" aria-hidden="true"></i>
+        </button>
+      </div>
+    </header>
+    <div class="board-image-content">
+      @if (boardImageUrl; as imageUrl) {
+        <img [src]="imageUrl" [alt]="selectedBoardImage?.name ?? 'รูปแนบประกอบบอร์ดวางแผน'" (error)="onFullscreenImageError()" />
+      } @else {
+        <p role="status">{{ isLoadingImageList || isLoadingImage ? 'กำลังโหลดรูป…' : imageListError || boardImageMessage }}</p>
+      }
+    </div>
+    @if (selectedBoardImage; as image) {
+      <footer class="board-image-navigation" aria-label="เลือกรูปแนบ">
+        <button type="button" class="panel-menu-button" [disabled]="boardImageIndex === 0 || isLoadingImageList" (click)="selectAdjacentBoardImage(-1)" aria-label="รูปก่อนหน้า" title="รูปก่อนหน้า">
+          <i class="fas fa-chevron-left" aria-hidden="true"></i>
+        </button>
+        <span class="board-image-position" [title]="image.name">{{ boardImageIndex + 1 }} / {{ boardImages.length }} · {{ image.name }}</span>
+        <button type="button" class="panel-menu-button" [disabled]="boardImageIndex >= boardImages.length - 1 || isLoadingImageList" (click)="selectAdjacentBoardImage(1)" aria-label="รูปถัดไป" title="รูปถัดไป">
+          <i class="fas fa-chevron-right" aria-hidden="true"></i>
+        </button>
+      </footer>
+    }
+  </section>
+}
+
+@if(activeCell){
+<div
+  class="cell-editor"
+  [ngStyle]="cellPosition"
+  role="dialog"
+  aria-modal="false"
+  [attr.aria-label]="
+    'แก้ไข ' + fieldLabel(activeCell.field) + ' เครื่อง ' + activeCell.machine
+  "
+  (click)="$event.stopPropagation()"
+>
+  <div class="cell-editor-heading">
+    <span class="editor-magnet"></span>
+    <div>
+      <small
+        >{{ activeCell.machine }} / {{ fieldLabel(activeCell.field) }}</small
+      ><strong>เขียนข้อมูลในช่อง</strong>
+    </div>
+    <button
+      type="button"
+      class="editor-close"
+      aria-label="ปิด"
+      (click)="activeCell = null"
+    >
+      ×
+    </button>
+  </div>
+  <form (ngSubmit)="saveCell()">
+    @if(activeCell.field==='status'){<select
+      name="cell"
+      [(ngModel)]="cellDraft"
+      aria-label="สถานะ"
+    >
+      <option value="running">กำลังผลิต</option>
+      <option value="waiting">รอเริ่มงาน</option>
+      <option value="attention">ต้องตรวจสอบ</option>
+      <option value="idle">ว่าง</option></select
+    >} @else if(activeCell.field==='sorting1' ||
+    activeCell.field==='sorting2'){<select
+      name="cell"
+      [(ngModel)]="cellDraft"
+      aria-label="Sorting Case"
+    >
+      <option value="true">เสร็จแล้ว / OK</option>
+      <option value="false">ยังไม่เสร็จ</option></select
+    >} @else if(activeCell.field==='qc'){<select
+      name="cell"
+      [(ngModel)]="cellDraft"
+      aria-label="QC"
+    >
+      <option value="">ยังไม่ระบุ</option>
+      <option value="OK">OK</option>
+      <option value="รอตรวจ">รอตรวจ</option>
+      <option value="NG">NG</option></select
+    >} @else if(activeCell.field==='speed' ||
+    activeCell.field==='targetSpeed'){<input
+      type="number"
+      min="0"
+      step="any"
+      name="cell"
+      [(ngModel)]="cellDraft"
+      aria-label="ตัวเลข Speed"
+    />} @else {<input
+      type="text"
+      name="cell"
+      [(ngModel)]="cellDraft"
+      [attr.aria-label]="fieldLabel(activeCell.field)"
+      placeholder="พิมพ์ข้อมูลที่ต้องการ"
+    />}
+    <div class="editor-actions">
+      <button type="button" class="editor-cancel" (click)="activeCell = null">
+        ยกเลิก</button
+      ><button type="submit" class="editor-save">
+        <i class="fas fa-check"></i> บันทึกช่องนี้
+      </button>
+    </div>
+  </form>
+</div>
+} @if(showMetrics){
+<div class="overlay" (click)="showMetrics = false">
+  <div
+    class="drawer compact"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="metrics-title"
+    (click)="$event.stopPropagation()"
+  >
+    <div class="drawer-head">
+      <div>
+        <small>PRODUCTION RESULT</small>
+        <h2 id="metrics-title">แก้ไขผลการผลิต</h2>
+      </div>
+      <button
+        type="button"
+        class="close"
+        aria-label="ปิด"
+        (click)="showMetrics = false"
+      >
+        ×
+      </button>
+    </div>
+    <form (ngSubmit)="saveMetrics()">
+      <div class="form-body">
+        <div class="form-row">
+          <label
+            >Target Shot (K)<input
+              type="number"
+              min="0"
+              step="any"
+              name="targetShot"
+              [(ngModel)]="metrics.targetShot" /></label
+          ><label
+            >Output Shot (K/Day)<input
+              type="number"
+              min="0"
+              step="any"
+              name="outputShot"
+              [(ngModel)]="metrics.outputShot"
+          /></label>
+        </div>
+        <label
+          >Efficiency / Day (%)<input
+            type="number"
+            min="0"
+            max="100"
+            step="any"
+            name="efficiency"
+            [(ngModel)]="metrics.efficiency"
+        /></label>
+        <h3>STATOR · K / Day</h3>
+        <div class="form-row">
+          <label
+            >Target<input
+              type="number"
+              min="0"
+              step="any"
+              name="targetStator"
+              [(ngModel)]="metrics.targetStator" /></label
+          ><label
+            >Actual<input
+              type="number"
+              min="0"
+              step="any"
+              name="actualStator"
+              [(ngModel)]="metrics.actualStator"
+          /></label>
+        </div>
+        <h3>ROTOR · K / Day</h3>
+        <div class="form-row">
+          <label
+            >Target<input
+              type="number"
+              min="0"
+              step="any"
+              name="targetRotor"
+              [(ngModel)]="metrics.targetRotor" /></label
+          ><label
+            >Actual<input
+              type="number"
+              min="0"
+              step="any"
+              name="actualRotor"
+              [(ngModel)]="metrics.actualRotor"
+          /></label>
+        </div>
+      </div>
+      <div class="form-footer">
+        <button
+          type="button"
+          class="btn secondary"
+          (click)="showMetrics = false"
+        >
+          ยกเลิก</button
+        ><button type="submit" class="btn primary">บันทึกผล</button>
+      </div>
+    </form>
+  </div>
+</div>
+} @if(editingTask){
+<div class="overlay" (click)="editingTask = null">
+  <div
+    class="drawer compact"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="task-title"
+    (click)="$event.stopPropagation()"
+  >
+    <div class="drawer-head">
+      <div>
+        <small>SUPPORTING BOARD</small>
+        <h2 id="task-title">
+          {{ editingTask.id ? "แก้ไขรายการ" : "เพิ่มรายการ" }}
+        </h2>
+      </div>
+      <button
+        type="button"
+        class="close"
+        aria-label="ปิด"
+        (click)="editingTask = null"
+      >
+        ×
+      </button>
+    </div>
+    <form (ngSubmit)="saveTask()">
+      <div class="form-body">
+        <label
+          >ประเภท<select name="type" [(ngModel)]="editingTask.type">
+            <option value="request">Engineering request / Try die</option>
+            <option value="newDie">New die wait IPP</option>
+            <option value="scrap">Detail try scrap</option>
+            <option value="complete">Die complete shot</option>
+          </select></label
+        >
+        <div class="form-row task-form-fields">
+          @for(column of columnsFor(editingTask.type); track column.key){
+            <label>{{ column.label }}<input [name]="column.key" [(ngModel)]="editingTask.values[column.key]" /></label>
+          }
+        </div>
+      </div>
+      <div class="form-footer">
+        <button
+          type="button"
+          class="btn danger"
+          [hidden]="!editingTask.id"
+          (click)="removeTask()"
+        >
+          ลบ</button
+        ><button
+          type="button"
+          class="btn secondary"
+          (click)="editingTask = null"
+        >
+          ยกเลิก</button
+        ><button type="submit" class="btn primary">บันทึกรายการ</button>
+      </div>
+    </form>
+  </div>
+</div>
+} @if(notice){
+<div class="toast" role="status">
+  <i class="fas fa-check-circle"></i> {{ notice }}
+</div>
+}

@@ -1,0 +1,40 @@
+<aside class="sidebar" id="workspace-sidebar">
+  <a routerLink="/planning" class="brand" (click)="navigate.emit()"><span class="brand-icon"><i class="fas fa-layer-group"></i></span><span><strong>PRESS DIV.</strong><small>Production workspace</small></span></a>
+  @if (displayUser$ | async; as user) {
+    <section class="profile-card" aria-label="ข้อมูลพนักงาน">
+      <div class="profile-demo-label">ข้อมูลพนักงาน</div>
+      <div class="profile-heading">
+        <span class="profile-avatar" aria-hidden="true">{{ user.name.charAt(0) }}</span>
+        <div class="profile-identity">
+          <div class="employee-number">
+            <span>EMP NO.</span>
+            <strong>{{ user.empNo }}</strong>
+          </div>
+          <strong class="profile-name" [title]="user.name">{{ user.name }}</strong>
+        </div>
+      </div>
+      <div class="profile-details">
+        <div><small>ROLE</small><strong>{{ user.role }}</strong></div>
+        <div><small>GROUP</small><strong>{{ user.group }}</strong></div>
+        <div><small>SECTION</small><strong>{{ user.section }}</strong></div>
+      </div>
+    </section>
+  }
+  @if (isAuthorized$ | async) {
+    <button type="button" class="logout-button" (click)="signOut()"><i class="fas fa-sign-out-alt" aria-hidden="true"></i> Logout</button>
+  } @else {
+    <a routerLink="/signIn" class="signin-link" (click)="navigate.emit()"><i class="fas fa-user-circle" aria-hidden="true"></i> เข้าสู่ระบบ</a>
+  }
+  <div class="nav-caption">WORKSPACE</div>
+  <nav aria-label="เมนูหลัก">
+    <a routerLink="/planning" routerLinkActive="active" class="nav-item" (click)="navigate.emit()"><i class="fas fa-th-large"></i> Planning board</a>
+    <a routerLink="/report" routerLinkActive="active" class="nav-item" (click)="navigate.emit()"><i class="fas fa-clipboard-list"></i> Change report</a>
+    @if (isAdmin) {
+      <a routerLink="/signUp" routerLinkActive="active" ariaCurrentWhenActive="page" class="nav-item" (click)="navigate.emit()"><i class="fas fa-users-cog" aria-hidden="true"></i> จัดการผู้ใช้งาน</a>
+      <a routerLink="/machine" routerLinkActive="active" ariaCurrentWhenActive="page" class="nav-item" (click)="navigate.emit()"><i class="fas fa-cogs" aria-hidden="true"></i> จัดการเครื่องจักร</a>
+      <a routerLink="/die" routerLinkActive="active" ariaCurrentWhenActive="page" class="nav-item" (click)="navigate.emit()"><i class="fas fa-tools" aria-hidden="true"></i> จัดการแม่พิมพ์</a>
+    }
+    <div class="nav-item secondary"><i class="fas fa-industry"></i> Lamination</div>
+  </nav>
+  <div class="sidebar-bottom"><span class="dot"></span><div><strong>Planning workspace</strong><small>ข้อมูลบัญชีจากเซิร์ฟเวอร์</small></div></div>
+</aside>

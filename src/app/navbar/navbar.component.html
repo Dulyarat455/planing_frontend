@@ -1,0 +1,34 @@
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand-group">
+      @if (sidebarAvailable) {
+        <button type="button" class="sidebar-toggle" [class.is-open]="sidebarExpanded" [attr.aria-expanded]="sidebarExpanded" [attr.aria-label]="sidebarExpanded ? 'ปิดเมนูด้านข้าง' : 'เปิดเมนูด้านข้าง'" aria-controls="workspace-sidebar" (click)="toggleSidebar.emit()">
+          <i class="fas" [class.fa-outdent]="sidebarExpanded" [class.fa-bars]="!sidebarExpanded" aria-hidden="true"></i>
+        </button>
+      }
+      <a class="brand-link" routerLink="/planning" aria-label="ไปหน้า Planning board">
+        <span class="brand-mark"><img src="assets/stamping-board-mark.svg" alt="" width="32" height="32" /></span>
+        <span class="brand-copy"><strong>PRESS DIV.</strong><small>LAMINATION PLANNING</small></span>
+      </a>
+      <span class="brand-divider" aria-hidden="true"></span>
+      <div class="page-context"><small>PRODUCTION / LAMINATION</small><strong>{{ currentPage }}</strong></div>
+    </div>
+
+    <nav class="main-nav" aria-label="หน้าระบบ">
+      <a routerLink="/planning" [class.active]="isPlanningPage" [attr.aria-current]="isPlanningPage ? 'page' : null" aria-label="Planning board">
+        <i class="fas fa-th-large" aria-hidden="true"></i><span>Planning</span>
+      </a>
+      <a routerLink="/report" [class.active]="isReportPage" [attr.aria-current]="isReportPage ? 'page' : null" aria-label="Change report">
+        <i class="fas fa-clipboard-list" aria-hidden="true"></i><span>Report</span>
+      </a>
+    </nav>
+
+    <div class="header-tools">
+      <span class="environment"><span class="live-dot" aria-hidden="true"></span>{{ (isAuthorized$ | async) ? 'Workspace' : 'Public board' }}</span>
+      <span class="nav-date"><i class="far fa-calendar-alt" aria-hidden="true"></i>{{ today | date:'dd/MM/yyyy' }}</span>
+      <a class="account-link" routerLink="/signIn" [class.active]="isSignInPage" [class.is-authorized]="isAuthorized$ | async" [attr.aria-current]="isSignInPage ? 'page' : null" [attr.aria-label]="(isAuthorized$ | async) ? 'บัญชีผู้ใช้งาน' : 'Sign in'">
+        <i class="fas fa-user-circle" aria-hidden="true"></i><span>{{ (isAuthorized$ | async) ? 'บัญชี' : 'Sign in' }}</span>
+      </a>
+    </div>
+  </div>
+</header>

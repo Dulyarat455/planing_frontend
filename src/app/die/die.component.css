@@ -1,0 +1,96 @@
+dialog { width: min(540px, calc(100% - 32px)); }
+table { min-width: 32rem; }
+th:last-child { width: 104px; }
+.edit-button { padding: 4px 10px; }
+
+.die-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+  padding: 14px 24px;
+  border-top: 1px solid var(--management-border);
+  background: #f3f7fa;
+}
+
+.die-filters label {
+  display: grid;
+  flex: 1 1 9rem;
+  min-width: 0;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.die-filters .die-name-filter { flex: 2 1 13rem; }
+
+.die-filters input, .die-filters select {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 8px 11px;
+  border: 1px solid #bfcfd9;
+  border-radius: 9px;
+  background: #fff;
+  color: inherit;
+  font-weight: 400;
+}
+
+.die-filters input:focus-visible, .die-filters select:focus-visible {
+  outline: 2px solid var(--factory-teal);
+  outline-offset: 1px;
+}
+
+.die-filters button { min-height: 40px; }
+
+@media (max-width: 620px) {
+  .die-filters { padding-inline: 12px; }
+  .die-filters .die-name-filter { flex-basis: 100%; }
+}
+
+.mapping-field { margin-top: 14px; }
+.mapping-field select {
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid #bfcfd9;
+  border-radius: 9px;
+  background: #fff;
+  color: inherit;
+}
+.mapping-field select:focus-visible { outline: 2px solid var(--factory-teal); outline-offset: 1px; }
+
+.lookup-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.lookup-options {
+  max-height: 11rem;
+  overflow-y: auto;
+  margin: 6px 0 0;
+  padding: 4px;
+  list-style: none;
+  border: 1px solid var(--management-border);
+  border-radius: 9px;
+  background: #fff;
+  box-shadow: 0 6px 14px #153a5414;
+}
+
+.lookup-options li {
+  padding: 7px 9px;
+  border-radius: 6px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.lookup-options li:hover, .lookup-options [aria-selected='true'] { background: #e6f5f4; color: #146b68; }
+.lookup-note { margin: 8px 0 0; color: #506a7b; font-size: 12px; }
+form .notice { margin-bottom: 8px; }
+
+@media (max-width: 500px) {
+  .lookup-fields { grid-template-columns: 1fr; }
+}

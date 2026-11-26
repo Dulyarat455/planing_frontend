@@ -1,0 +1,88 @@
+<main class="management-page">
+  @if (!isAdmin) {
+    <section class="access-card">
+      <h1>จัดการเครื่องจักร</h1>
+      <p>กรุณาเข้าสู่ระบบด้วยบัญชี Admin</p>
+      <a routerLink="/signIn">ไปหน้าเข้าสู่ระบบ</a>
+    </section>
+  } @else {
+    <header class="page-header">
+      <h1>จัดการเครื่องจักร</h1>
+      <button type="button" class="add-button" (click)="openForm(createDialog)">
+        <i class="fas fa-plus" aria-hidden="true"></i> เพิ่มเครื่องจักร
+      </button>
+    </header>
+
+    <section class="list-card" aria-labelledby="machine-list-title">
+      <header class="list-header">
+        <div>
+          <h2 id="machine-list-title">รายการเครื่องจักร</h2>
+          @if (!isLoading && !listError) {
+            <p>{{ machines.length }} รายการ</p>
+          }
+        </div>
+        <button type="button" class="secondary-button" (click)="loadMachines()" [disabled]="isLoading || isSaving">
+          <i class="fas fa-sync-alt" aria-hidden="true"></i> รีเฟรช
+        </button>
+      </header>
+
+      @if (saveFeedback; as feedback) {
+        <p class="notice" [class.warning]="!feedback.confirmed" role="status">{{ feedback.text }}</p>
+      }
+      @if (listError) {
+        <p class="notice error" role="alert">{{ listError }}</p>
+      }
+
+      <div class="table-scroll" role="region" aria-labelledby="machine-list-title" tabindex="0" [attr.aria-busy]="isLoading">
+        <table aria-labelledby="machine-list-title">
+          <thead>
+            <tr><th scope="col">ลำดับ</th><th scope="col">ชื่อเครื่องจักร</th><th scope="col">สถานะ</th></tr>
+          </thead>
+          <tbody>
+            @for (machine of machines; track machine.id; let index = $index) {
+              <tr>
+                <td>{{ index + 1 }}</td>
+                <td class="record-name" [title]="machine.name"><strong>{{ machine.name }}</strong></td>
+                <td><span class="status-badge" [class.active]="machine.status === 'use'">{{ machine.status === 'use' ? 'ใช้งาน' : machine.status }}</span></td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="3" class="empty-state">
+                  @if (isLoading) {
+                    <span role="status">กำลังโหลดรายการเครื่องจักร...</span>
+                  } @else if (listError) {
+                    ไม่มีรายการให้แสดง
+                  } @else {
+                    ยังไม่มีเครื่องจักรในรายการ
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <dialog #createDialog aria-labelledby="create-machine-title" (cancel)="isSaving && $event.preventDefault()">
+      <header class="dialog-header">
+        <h2 id="create-machine-title">เพิ่มเครื่องจักร</h2>
+        <button type="button" class="close-button" aria-label="ปิดฟอร์ม" (click)="createDialog.close()" [disabled]="isSaving">&times;</button>
+      </header>
+      <form (ngSubmit)="createMachine(createDialog)">
+        <label for="machine-name">ชื่อเครื่องจักร</label>
+        <input id="machine-name" name="name" type="text" [(ngModel)]="name" (ngModelChange)="formError = ''"
+          placeholder="เช่น A06" autocomplete="off" autofocus required [readOnly]="isSaving"
+          [attr.aria-invalid]="formError ? 'true' : null" [attr.aria-describedby]="formError ? 'machine-form-error' : null" />
+        @if (formError) {
+          <p id="machine-form-error" class="notice error" role="alert">{{ formError }}</p>
+        }
+        <div class="dialog-actions">
+          <button type="button" class="secondary-button" (click)="createDialog.close()" [disabled]="isSaving">ยกเลิก</button>
+          <button type="submit" class="save-button" [disabled]="!name.trim() || isSaving || isLoading">
+            {{ isSaving ? 'กำลังบันทึก...' : 'บันทึกเครื่องจักร' }}
+          </button>
+        </div>
+      </form>
+    </dialog>
+  }
+</main>

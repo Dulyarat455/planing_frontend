@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+  <title>Stamping machine and planning board</title>
+  <path d="M9 9h30v5H9z" fill="#F2FCFF"/>
+  <path d="M12 14v17m24-17v17" stroke="#D7F4F8" stroke-width="3" stroke-linecap="round"/>
+  <path d="M19 15h10v7H19z" fill="#F2FCFF"/>
+  <path d="M21 22h6v3l-3 3-3-3z" fill="#88E2DF"/>
+  <path d="M6 29h36" stroke="#A7E9EA" stroke-width="2" stroke-linecap="round"/>
+  <path d="M17 31h14v3H17z" fill="#F2FCFF"/>
+  <rect x="8" y="36" width="32" height="8" rx="2" fill="#DDF5F6"/>
+  <rect x="10.5" y="38.5" width="7" height="3" rx=".7" fill="#3D9DAE"/>
+  <rect x="20.5" y="38.5" width="7" height="3" rx=".7" fill="#3D9DAE"/>
+  <rect x="30.5" y="38.5" width="7" height="3" rx=".7" fill="#1EAD9C"/>
+</svg>

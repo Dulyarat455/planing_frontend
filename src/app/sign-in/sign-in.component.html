@@ -1,0 +1,103 @@
+<main class="signin-page">
+  <div class="signin-shell">
+    <section class="signin-hero" aria-label="Lamination stamping line">
+      <div class="hero-brand">
+        <span class="brand-mark"><i class="fas fa-layer-group" aria-hidden="true"></i></span>
+        <span><strong>PRESS DIV.</strong><small>LAMINATION PLANNING</small></span>
+      </div>
+
+      <div class="hero-copy">
+        <div class="hero-kicker"><span></span> PRODUCTION WORKSPACE</div>
+        <h1>Make every shot<br /><em>count.</em></h1>
+        <p>พื้นที่ทำงานสำหรับแผนผลิตเครื่องจักร<br />และการติดตามงาน Lamination ในจังหวะเดียวกัน</p>
+      </div>
+
+      <div class="line-scene" aria-hidden="true">
+        <div class="scene-meta"><span><i></i> STAMPING LINE</span><small>01 / 03</small></div>
+        <div class="conveyor-line"></div>
+        <div class="conveyor-glow"></div>
+        <div class="press-die"></div>
+        <span class="material-label">MATERIAL</span>
+        <div class="steel-strip"><span class="feed-lines"></span></div>
+        <div class="press-frame">
+          <span class="press-beam"></span>
+          <span class="press-post left"></span>
+          <span class="press-post right"></span>
+          <span class="press-head"></span>
+        </div>
+        <div class="output-parts">
+          <span class="stamped-part"></span>
+          <span class="stamped-part"></span>
+          <span class="stamped-part"></span>
+        </div>
+        <div class="stamp-flash"></div>
+        <div class="scene-steps"><span>MATERIAL FEED</span><span>DIE STAMP</span><span>OUTPUT</span></div>
+      </div>
+
+      <div class="hero-foot"><span>PLANNING BOARD</span><span>PRESS / STATOR / ROTOR</span></div>
+    </section>
+
+    <section class="signin-panel" aria-labelledby="signin-title">
+      <div class="panel-index">ACCESS <span>—</span> 01</div>
+
+      @if (isAuthorized$ | async) {
+        <div class="signed-in">
+          <div class="success-icon"><i class="fas fa-check" aria-hidden="true"></i></div>
+          <div class="panel-kicker">SIGNED IN</div>
+          <h2 id="signin-title">พร้อมทำงานแล้ว</h2>
+          <p>เข้าสู่ระบบด้วย <strong>{{ previewIdentity }}</strong></p>
+          <a class="submit-button" routerLink="/planning">ไปที่ Planning board <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
+          <button class="text-button" type="button" (click)="signOut()">ออกจากระบบ</button>
+        </div>
+      } @else {
+        <div class="panel-kicker">WELCOME BACK</div>
+        <h2 id="signin-title">เข้าสู่ระบบ</h2>
+        <p class="panel-intro">เลือกวิธีเข้าสู่พื้นที่วางแผนการผลิต</p>
+
+        <div class="method-switch" role="group" aria-label="วิธีเข้าสู่ระบบ">
+          <button type="button" [class.active]="mode === 'employee'" [attr.aria-pressed]="mode === 'employee'" (click)="setMode('employee')">
+            <i class="fas fa-user" aria-hidden="true"></i> รหัสพนักงาน
+          </button>
+          <button type="button" [class.active]="mode === 'rfid'" [attr.aria-pressed]="mode === 'rfid'" (click)="setMode('rfid')">
+            <i class="fas fa-id-card" aria-hidden="true"></i> บัตร RFID
+          </button>
+        </div>
+
+        @if (mode === 'employee') {
+          <form class="signin-form" (ngSubmit)="signInEmployee()" novalidate>
+            <label for="employee-no">รหัสพนักงาน (EmpNo)</label>
+            <div class="field-wrap">
+              <i class="fas fa-user" aria-hidden="true"></i>
+              <input id="employee-no" name="employeeNo" type="text" maxlength="30" autocomplete="username" placeholder="กรอกรหัสพนักงาน" [(ngModel)]="employeeNo" (input)="error = ''" />
+            </div>
+            <label for="employee-password">รหัสผ่าน</label>
+            <div class="field-wrap">
+              <i class="fas fa-lock" aria-hidden="true"></i>
+              <input id="employee-password" name="password" [type]="showPassword ? 'text' : 'password'" autocomplete="current-password" placeholder="กรอกรหัสผ่าน" [(ngModel)]="password" (input)="error = ''" />
+              <button type="button" class="reveal-button" [attr.aria-label]="showPassword ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน'" (click)="showPassword = !showPassword">
+                <i class="fas" [class.fa-eye]="!showPassword" [class.fa-eye-slash]="showPassword" aria-hidden="true"></i>
+              </button>
+            </div>
+
+            @if (error) { <p class="form-error" role="alert">{{ error }}</p> }
+            <button class="submit-button" type="submit" [disabled]="isLoading">{{ isLoading ? 'กำลังเข้าสู่ระบบ...' : 'เข้าสู่พื้นที่ทำงาน' }} <i class="fas fa-arrow-right" aria-hidden="true"></i></button>
+          </form>
+        } @else {
+          <form class="signin-form" (ngSubmit)="signInRfid()" novalidate>
+            <label for="rfid-code">รหัสบัตร RFID</label>
+            <div class="field-wrap">
+              <i class="fas fa-id-card" aria-hidden="true"></i>
+              <input id="rfid-code" name="rfid" type="password" inputmode="numeric" autocomplete="off" placeholder="สแกนบัตรหรือกรอกรหัส" [(ngModel)]="rfid" (input)="onRfidInput()" />
+            </div>
+            <p class="field-hint">เมื่อสแกนครบ 10 ตัวจะเข้าสู่หน้า Planning อัตโนมัติ</p>
+            @if (error) { <p class="form-error" role="alert">{{ error }}</p> }
+            <button class="submit-button" type="submit" [disabled]="isLoading">{{ isLoading ? 'กำลังเข้าสู่ระบบ...' : 'เข้าสู่พื้นที่ทำงาน' }} <i class="fas fa-arrow-right" aria-hidden="true"></i></button>
+          </form>
+        }
+
+        <div class="demo-note"><i class="fas fa-info-circle" aria-hidden="true"></i><span>ยังไม่มีบัญชี? กรุณาติดต่อผู้ดูแลระบบเพื่อเพิ่มผู้ใช้</span></div>
+        <a class="back-link" routerLink="/planning"><i class="fas fa-arrow-left" aria-hidden="true"></i> กลับไปดูบอร์ดแผนผลิต</a>
+      }
+    </section>
+  </div>
+</main>
