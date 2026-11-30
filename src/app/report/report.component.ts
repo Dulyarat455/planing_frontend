@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { MachineChangeLogService, MachineChangeRecord, OperatorProfile } from '../services/machine-change-log.service';
+import { MachineChangeLogService, MachineChangeRecord } from '../services/machine-change-log.service';
 
 @Component({
   selector: 'app-report',
@@ -13,9 +13,6 @@ import { MachineChangeLogService, MachineChangeRecord, OperatorProfile } from '.
 })
 export class ReportComponent {
   records: MachineChangeRecord[];
-  profile: OperatorProfile;
-  profileDraft: OperatorProfile;
-  profileNotice = '';
 
   search = '';
   machineFilter = 'all';
@@ -25,16 +22,13 @@ export class ReportComponent {
   dateFilter = '';
   scopeFilter = 'all';
 
-  constructor(private readonly changeLog: MachineChangeLogService) {
+  constructor(changeLog: MachineChangeLogService) {
     this.records = changeLog.getRecords();
-    this.profile = changeLog.getProfile();
-    this.profileDraft = { ...this.profile };
   }
 
   get recordedCount(): number { return this.records.filter(record => !record.demo).length; }
   get machineCount(): number { return new Set(this.records.map(record => record.machine)).size; }
   get latestRecord(): MachineChangeRecord | undefined { return this.records[0]; }
-  get hasProfile(): boolean { return !!this.profile.name && !!this.profile.empNo; }
   get machineOptions(): string[] { return [...new Set(this.records.map(record => record.machine))].sort(); }
   get fieldOptions(): string[] { return [...new Set(this.records.map(record => record.field))].sort(); }
 
@@ -50,15 +44,6 @@ export class ReportComponent {
       (!query || [record.machine, record.field, record.previousValue, record.nextValue, record.name, record.empNo]
         .some(value => value.toLowerCase().includes(query)))
     );
-  }
-
-  saveProfile(): void {
-    if (!this.profileDraft.name.trim() || !this.profileDraft.empNo.trim()) return;
-    this.changeLog.saveProfile(this.profileDraft);
-    this.profile = this.changeLog.getProfile();
-    this.profileDraft = { ...this.profile };
-    this.profileNotice = 'บันทึกข้อมูลผู้บันทึกแล้ว การเปลี่ยนแปลงครั้งต่อไปจะใช้ข้อมูลนี้';
-    setTimeout(() => this.profileNotice = '', 4000);
   }
 
   clearFilters(): void {

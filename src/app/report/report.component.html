@@ -18,53 +18,37 @@
     <div class="summary-card"><span class="summary-icon purple"><i class="far fa-clock"></i></span><div><small>รายการล่าสุด</small><strong class="last-time">{{ latestRecord?.timestamp ? (latestRecord?.timestamp | date:'HH:mm') : '—' }}</strong><span>{{ latestRecord?.timestamp ? (latestRecord?.timestamp | date:'dd/MM/yyyy') : 'ยังไม่มีข้อมูล' }}</span></div></div>
   </section>
 
-  <div class="report-layout">
-    <section class="records-panel">
-      <div class="panel-heading">
-        <div><div class="panel-kicker"><span class="live-dot"></span> CHANGE HISTORY</div><h2>บันทึกการเปลี่ยนแปลง</h2><p>Field คือช่องข้อมูลที่ถูกแก้ไข เช่น Stamping, Speed, QC หรือ Stand By</p></div>
-        <button type="button" class="button button-export" (click)="exportCsv()" [disabled]="filteredRecords.length===0"><i class="fas fa-file-csv"></i> Export CSV</button>
+  <section class="records-panel">
+    <div class="panel-heading">
+      <div><div class="panel-kicker"><span class="live-dot"></span> CHANGE HISTORY</div><h2>บันทึกการเปลี่ยนแปลง</h2><p>Field คือช่องข้อมูลที่ถูกแก้ไข เช่น Stamping, Speed, QC หรือ Stand By</p></div>
+      <button type="button" class="button button-export" (click)="exportCsv()" [disabled]="filteredRecords.length===0"><i class="fas fa-file-csv"></i> Export CSV</button>
+    </div>
+    <div class="filter-panel">
+      <div class="filter-heading"><i class="fas fa-sliders-h" aria-hidden="true"></i><span>ค้นหาและกรองรายการ</span></div>
+      <div class="filter-controls">
+        <label class="search-field"><i class="fas fa-search"></i><input type="search" [(ngModel)]="search" placeholder="ค้นหาเครื่อง / ค่า / ชื่อ / รหัสพนักงาน" aria-label="ค้นหารายการ"></label>
+        <select [(ngModel)]="machineFilter" aria-label="กรองเครื่องจักร"><option value="all">ทุกเครื่อง</option>@for(machine of machineOptions;track machine){<option [value]="machine">{{machine}}</option>}</select>
+        <select [(ngModel)]="fieldFilter" aria-label="กรอง Field"><option value="all">ทุก Field</option>@for(field of fieldOptions;track field){<option [value]="field">{{field}}</option>}</select>
+        <select [(ngModel)]="sectionFilter" aria-label="กรอง Section"><option value="all">ทุก Section</option><option value="PD">PD</option><option value="QC">QC</option><option value="PC">PC</option></select>
+        <select [(ngModel)]="groupFilter" aria-label="กรอง Group"><option value="all">ทุก Group</option><option value="General">General</option><option value="Lamination">Lamination</option><option value="Stator">Stator</option></select>
+        <input type="date" [(ngModel)]="dateFilter" aria-label="กรองวันที่">
+        <select [(ngModel)]="scopeFilter" aria-label="กรองประเภทข้อมูล"><option value="all">ทั้งหมด</option><option value="recorded">บันทึกจริง</option><option value="demo">ตัวอย่าง</option></select>
       </div>
-      <div class="filter-panel">
-        <div class="filter-heading"><i class="fas fa-sliders-h" aria-hidden="true"></i><span>ค้นหาและกรองรายการ</span></div>
-        <div class="filter-controls">
-          <label class="search-field"><i class="fas fa-search"></i><input type="search" [(ngModel)]="search" placeholder="ค้นหาเครื่อง / ค่า / ชื่อ / รหัสพนักงาน" aria-label="ค้นหารายการ"></label>
-          <select [(ngModel)]="machineFilter" aria-label="กรองเครื่องจักร"><option value="all">ทุกเครื่อง</option>@for(machine of machineOptions;track machine){<option [value]="machine">{{machine}}</option>}</select>
-          <select [(ngModel)]="fieldFilter" aria-label="กรอง Field"><option value="all">ทุก Field</option>@for(field of fieldOptions;track field){<option [value]="field">{{field}}</option>}</select>
-          <select [(ngModel)]="sectionFilter" aria-label="กรอง Section"><option value="all">ทุก Section</option><option value="PD">PD</option><option value="QC">QC</option><option value="PC">PC</option></select>
-          <select [(ngModel)]="groupFilter" aria-label="กรอง Group"><option value="all">ทุก Group</option><option value="General">General</option><option value="Lamination">Lamination</option><option value="Stator">Stator</option></select>
-          <input type="date" [(ngModel)]="dateFilter" aria-label="กรองวันที่">
-          <select [(ngModel)]="scopeFilter" aria-label="กรองประเภทข้อมูล"><option value="all">ทั้งหมด</option><option value="recorded">บันทึกจริง</option><option value="demo">ตัวอย่าง</option></select>
-        </div>
-      </div>
-      <div class="table-meta"><span>แสดง <strong>{{ filteredRecords.length }}</strong> จาก {{ records.length }} รายการ</span><button type="button" (click)="clearFilters()"><i class="fas fa-undo-alt"></i> ล้างตัวกรอง</button></div>
-      <div class="table-scroll"><table><thead><tr><th>Timestamp</th><th>M/C No.</th><th>Field / รายการที่เปลี่ยน</th><th>Before / ค่าเดิม</th><th>After / ค่าใหม่</th><th>Name</th><th>Emp No.</th><th>Section</th><th>Group</th></tr></thead><tbody>
-        @for(record of filteredRecords;track record.id){<tr>
-          <td><time [attr.datetime]="record.timestamp" class="timestamp"><strong>{{record.timestamp | date:'dd/MM/yyyy'}}</strong><small>{{record.timestamp | date:'HH:mm:ss'}}</small></time>@if(record.demo){<span class="demo-tag">ตัวอย่าง</span>}</td>
-          <td><span class="machine-code">{{record.machine}}</span></td>
-          <td><span class="field-chip">{{record.field}}</span></td>
-          <td><span class="before-value">{{record.previousValue}}</span></td>
-          <td><span class="after-value"><i class="fas fa-long-arrow-alt-right"></i>{{record.nextValue}}</span></td>
-          <td><strong class="person-name">{{record.name}}</strong></td>
-          <td class="emp-no">{{record.empNo}}</td>
-          <td><span class="section-chip" [class.qc]="record.section==='QC'" [class.pc]="record.section==='PC'">{{record.section}}</span></td>
-          <td>{{record.group}}</td>
-        </tr>} @empty {<tr><td colspan="9" class="empty-state"><i class="far fa-folder-open"></i><strong>ไม่พบรายการตามตัวกรอง</strong><span>ลองเปลี่ยนคำค้นหาหรือล้างตัวกรอง</span></td></tr>}
-      </tbody></table></div>
-      <div class="records-foot"><i class="fas fa-info-circle"></i> ข้อมูลตัวอย่างมีป้าย “ตัวอย่าง” ส่วนรายการที่แก้จาก Planning จะบันทึกเวลาและผู้บันทึก ณ ขณะนั้น</div>
-    </section>
-
-    <aside class="operator-panel">
-      <div class="operator-header"><span class="operator-icon"><i class="fas fa-user-edit"></i></span><div><small>RECORDER PROFILE</small><h2>ข้อมูลผู้บันทึก</h2></div></div>
-      <p>ระบุข้อมูลนี้ก่อนแก้ค่าบน Planning เพื่อให้รายการใหม่มีชื่อและรหัสพนักงานครบถ้วน</p>
-      @if(!hasProfile){<div class="profile-alert"><i class="fas fa-exclamation-circle"></i> ยังไม่ได้ระบุผู้บันทึก รายการใหม่จะแสดง “ยังไม่ระบุ”</div>}
-      <form (ngSubmit)="saveProfile()">
-        <label>Name / ชื่อ<input name="name" required maxlength="80" [(ngModel)]="profileDraft.name" placeholder="ชื่อผู้บันทึก"></label>
-        <label>Emp No. / รหัสพนักงาน<input name="empNo" required maxlength="30" [(ngModel)]="profileDraft.empNo" placeholder="เช่น 12345"></label>
-        <div class="form-pair"><label>Section<select name="section" [(ngModel)]="profileDraft.section"><option value="PD">PD</option><option value="QC">QC</option><option value="PC">PC</option></select></label><label>Group<select name="group" [(ngModel)]="profileDraft.group"><option value="General">General</option><option value="Lamination">Lamination</option><option value="Stator">Stator</option></select></label></div>
-        <button type="submit" class="button button-save"><i class="fas fa-check"></i> บันทึกผู้บันทึก</button>
-      </form>
-      @if(profileNotice){<div class="profile-notice" role="status"><i class="fas fa-check-circle"></i>{{profileNotice}}</div>}
-      <div class="operator-note"><i class="fas fa-lock"></i><span>ข้อมูลนี้เก็บในเบราว์เซอร์เท่านั้น ยังไม่ได้ตรวจสอบตัวตนกับระบบพนักงาน</span></div>
-    </aside>
-  </div>
+    </div>
+    <div class="table-meta"><span>แสดง <strong>{{ filteredRecords.length }}</strong> จาก {{ records.length }} รายการ</span><button type="button" (click)="clearFilters()"><i class="fas fa-undo-alt"></i> ล้างตัวกรอง</button></div>
+    <div class="table-scroll"><table><thead><tr><th>Timestamp</th><th>M/C No.</th><th>Field / รายการที่เปลี่ยน</th><th>Before / ค่าเดิม</th><th>After / ค่าใหม่</th><th>Name</th><th>Emp No.</th><th>Section</th><th>Group</th></tr></thead><tbody>
+      @for(record of filteredRecords;track record.id){<tr>
+        <td><time [attr.datetime]="record.timestamp" class="timestamp"><strong>{{record.timestamp | date:'dd/MM/yyyy'}}</strong><small>{{record.timestamp | date:'HH:mm:ss'}}</small></time>@if(record.demo){<span class="demo-tag">ตัวอย่าง</span>}</td>
+        <td><span class="machine-code">{{record.machine}}</span></td>
+        <td><span class="field-chip">{{record.field}}</span></td>
+        <td><span class="before-value">{{record.previousValue}}</span></td>
+        <td><span class="after-value"><i class="fas fa-long-arrow-alt-right"></i>{{record.nextValue}}</span></td>
+        <td><strong class="person-name">{{record.name}}</strong></td>
+        <td class="emp-no">{{record.empNo}}</td>
+        <td><span class="section-chip" [class.qc]="record.section==='QC'" [class.pc]="record.section==='PC'">{{record.section}}</span></td>
+        <td>{{record.group}}</td>
+      </tr>} @empty {<tr><td colspan="9" class="empty-state"><i class="far fa-folder-open"></i><strong>ไม่พบรายการตามตัวกรอง</strong><span>ลองเปลี่ยนคำค้นหาหรือล้างตัวกรอง</span></td></tr>}
+    </tbody></table></div>
+    <div class="records-foot"><i class="fas fa-info-circle"></i> ข้อมูลตัวอย่างมีป้าย “ตัวอย่าง” ส่วนรายการที่แก้จาก Planning จะบันทึกเวลาและผู้บันทึก ณ ขณะนั้น</div>
+  </section>
 </main>

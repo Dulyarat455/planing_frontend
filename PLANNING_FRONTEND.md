@@ -29,7 +29,6 @@
 - เพิ่ม `ReportComponent` ที่ route `/report` สำหรับประวัติการแก้ค่าเครื่องจักร พร้อมคอลัมน์ Timestamp, M/C No., Field, Before, After, Name, Emp No., Section และ Group
 - เมื่อบันทึกการแก้ช่องบน Planning ระบบจะเพิ่มประวัติเฉพาะกรณีค่ามีการเปลี่ยนจริง โดยเก็บค่าเดิม/ค่าใหม่และข้อมูลผู้บันทึก ณ เวลานั้น
 - หน้า Report มีตัวกรอง เครื่องจักร, Field, Section, Group, วันที่, ประเภทข้อมูล และค้นหาข้อความ พร้อมส่งออก CSV ของรายการที่กรอง
-- หน้า Report มีฟอร์มข้อมูลผู้บันทึก Name, Emp No., Section (PD/QC/PC) และ Group (General/Lamination/Stator) สำหรับใช้กับการแก้ไขครั้งต่อไป
 - Navbar มีปุ่มเปิด–ปิด sidebar ทั้งบนจอใหญ่และมือถือ; เมนูมือถือปิดเมื่อเลือกหน้า กดฉากหลัง หรือกด Esc
 - หน้า SignIn ตัวอย่างรับ EmpNo กับรหัสผ่านในแท็บรหัสพนักงาน หรือรับรหัสบัตรเพียงช่องเดียวในแท็บ RFID โดยแสดง Name, Group, Section และ Role ตัวอย่างในการ์ดพนักงานของ sidebar พร้อมปุ่ม Logout สีแดง
 
@@ -39,7 +38,7 @@
 
 การแก้ไขจะถูกเก็บใน `localStorage` ของเบราว์เซอร์ ภายใต้คีย์ `lamination-planning-mock-v1` ข้อมูลจึงไม่ซิงก์ข้ามเครื่องหรือผู้ใช้ และอาจหายเมื่อเคลียร์ข้อมูลเบราว์เซอร์
 
-ประวัติการเปลี่ยนค่าอยู่ใน `planning_change_logs_v1` และข้อมูลผู้บันทึกอยู่ใน `planning_operator_v1` ภายใน `localStorage` เช่นกัน หน้า Report มีรายการตัวอย่างติดป้าย “ตัวอย่าง” เพื่อแสดงรูปแบบหน้าจอ หากยังไม่กรอก Name/Emp No. รายการใหม่จะบันทึกผู้บันทึกเป็น “ยังไม่ระบุ” / “—” รายการนี้เป็น mockup ไม่ใช่ audit log ที่เชื่อถือได้สำหรับงานจริง
+ประวัติการเปลี่ยนค่าอยู่ใน `planning_change_logs_v1` ภายใน `localStorage` เมื่อบันทึกรายการใหม่ ระบบจะใช้ข้อมูลผู้บันทึกที่เก็บไว้ใน `planning_operator_v1` หากไม่มีข้อมูล ชื่อและรหัสพนักงานจะเป็น “ยังไม่ระบุ” และ “—” หน้า Report แสดงรายการจำลองด้วยป้าย “ตัวอย่าง” ข้อมูลส่วนนี้ใช้ประกอบการทดสอบหน้าจอเท่านั้น
 
 Sidebar แสดงบนหน้า Planning และ Report ทันที และแสดงข้อมูลพนักงานจากผลล็อกอินเมื่อมี session ส่วนหน้า `/signIn` แสดงแบบเต็มพื้นที่ ค่า `planning_token` ใน `localStorage` ใช้แสดงสถานะล็อกอินของ Navbar และ Sidebar
 
@@ -56,7 +55,7 @@ Sidebar แสดงบนหน้า Planning และ Report ทันที
 - `src/app/planning-board/planning-board.component.css` — รูปแบบหน้าบอร์ด responsive layout และแอนิเมชัน
 
 - สไตล์ตารางงานรอและรายการติดตามข้างบอร์ดอยู่ใน `src/app/planning-board/planning-board.component.css` โดยตรง
-- `src/app/report/report.component.*` — หน้าประวัติการเปลี่ยนค่า ตัวกรอง ฟอร์มผู้บันทึก และส่งออก CSV
+- `src/app/report/report.component.*` — หน้าประวัติการเปลี่ยนค่า ตัวกรอง และส่งออก CSV
 - `src/app/services/machine-change-log.service.ts` — เก็บประวัติและข้อมูลผู้บันทึก mockup ใน `localStorage`
 - `src/app/app.component.*` — ตัวคุมการแสดง sidebar ตามหน้า พร้อม `router-outlet`
 - `src/app/navbar/`, `src/app/sidebar/` — ส่วน header และ sidebar ของ layout
