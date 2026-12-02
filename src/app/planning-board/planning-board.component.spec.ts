@@ -52,6 +52,198 @@ describe('PlanningBoardComponent change history', () => {
     tick(3200);
   }));
 
+  it('changes Sort 1 and Sort 2 from the table dropdowns and saves the selected values', () => {
+    const fixture = TestBed.createComponent(PlanningBoardComponent);
+    fixture.detectChanges();
+    const row = fixture.nativeElement.querySelector('.whiteboard-table tbody tr') as HTMLTableRowElement;
+    const selects = row.querySelectorAll<HTMLSelectElement>('.sorting-select');
+    expect(selects.length).toBe(2);
+    expect(Array.from(selects[0].options).map(option => option.value)).toEqual(['Sort', 'No Sort']);
+    expect(selects[0].value).toBe('No Sort');
+    expect(selects[1].value).toBe('Sort');
+
+    selects[0].value = 'Sort';
+    selects[0].dispatchEvent(new Event('change'));
+    selects[1].value = 'No Sort';
+    selects[1].dispatchEvent(new Event('change'));
+
+    const saved = JSON.parse(localStorage.getItem('lamination-planning-mock-v1') || '{}');
+    expect(saved.plans[0].sorting1).toBe('Sort');
+    expect(saved.plans[0].sorting2).toBe('No Sort');
+    const changes = TestBed.inject(MachineChangeLogService).getRecords().filter(change => !change.demo);
+    expect(changes.map(change => [change.field, change.previousValue, change.nextValue])).toEqual([
+      ['Sort 2', 'Sort', 'No Sort'],
+      ['Sort 1', 'No Sort', 'Sort'],
+    ]);
+  });
+
+  it('converts saved sorting checkmarks and old labels to the new dropdown values', () => {
+    localStorage.setItem('lamination-planning-mock-v1', JSON.stringify({
+      plans: [
+        { machine: 'A6', sorting1: true, sorting2: false },
+        { machine: 'A7', sorting1: 'OK', sorting2: 'Sorting' },
+      ],
+    }));
+    const fixture = TestBed.createComponent(PlanningBoardComponent);
+    expect(fixture.componentInstance.plans.map(plan => [plan.sorting1,plan.sorting2])).toEqual([
+      ['No Sort','Sort'],['No Sort','Sort'],
+    ]);
+  });
+
+  it('moves an urgent number to the latest selected machine without swapping another number', () => {
+    const fixture = TestBed.createComponent(PlanningBoardComponent);
+    const board = fixture.componentInstance;
+    fixture.detectChanges();
+    const headers = Array.from(fixture.nativeElement.querySelectorAll('.whiteboard-table thead th') as NodeListOf<HTMLElement>);
+    expect(headers.slice(0,4).map(header => header.textContent?.trim())).toEqual(['M/C NO.', 'STATUS', 'URGENT', 'STAMPING']);
+    const selects = fixture.nativeElement.querySelectorAll('.whiteboard-table tbody .urgent-select') as NodeListOf<HTMLSelectElement>;
+    expect(selects.length).toBe(board.plans.length);
+    expect(selects[0].options.length).toBe(board.plans.length+1);
+    expect(selects[0].value).toBe('');
+    expect(selects[0].classList).not.toContain('is-normal');
+
+    selects[5].value = '2';
+    selects[5].dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(board.visiblePlans[0].machine).toBe('A6');
+    expect(board.plans.find(plan => plan.machine === 'A11')?.urgent).toBe(2);
+    expect(board.plans.find(plan => plan.machine === 'A7')?.urgent).toBeNull();
+    const updatedSelects = fixture.nativeElement.querySelectorAll('.whiteboard-table tbody .urgent-select') as NodeListOf<HTMLSelectElement>;
+    expect(updatedSelects[5].classList).toContain('is-urgent');
+    expect(updatedSelects[1].options[2].disabled).toBeFalse();
+    updatedSelects[1].value = '2';
+    updatedSelects[1].dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(board.plans[1].urgent).toBe(2);
+    expect(board.plans[5].urgent).toBeNull();
+    expect(updatedSelects[1].value).toBe('2');
+    expect(updatedSelects[5].value).toBe('');
+    let saved = JSON.parse(localStorage.getItem('lamination-planning-mock-v1') || '{}');
+    expect(saved.plans[1].urgent).toBe(2);
+    expect(saved.plans[5].urgent).toBeNull();
+    const changes = TestBed.inject(MachineChangeLogService).getRecords().filter(change => !change.demo && change.field === 'Urgent');
+    expect(changes.length).toBe(3);
+    expect(changes.map(change => [change.machine,change.previousValue,change.nextValue])).toContain(['A11','2','—']);
+    expect(changes.map(change => [change.machine,change.previousValue,change.nextValue])).toContain(['A7','—','2']);
+
+    updatedSelects[5].value = '6';
+    updatedSelects[5].dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    updatedSelects[1].value = '6';
+    updatedSelects[1].dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(board.plans[1].urgent).toBe(6);
+    expect(board.plans[5].urgent).toBeNull();
+    expect(updatedSelects[1].classList).toContain('is-normal');
+    saved = JSON.parse(localStorage.getItem('lamination-planning-mock-v1') || '{}');
+    expect(saved.plans[1].urgent).toBe(6);
+    expect(saved.plans[5].urgent).toBeNull();
+
+    updatedSelects[5].value = '2';
+    updatedSelects[5].dispatchEvent(new Event('change'));
+    updatedSelects[1].value = '';
+    updatedSelects[1].dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(board.plans[1].urgent).toBeNull();
+    expect(board.plans[5].urgent).toBe(2);
+  });
+
+  it('keeps machine rows in place after assigning urgent ranks to arbitrary rows', () => {
+    const fixture = TestBed.createComponent(PlanningBoardComponent);
+    const board = fixture.componentInstance;
+    fixture.detectChanges();
+    const rows = fixture.nativeElement.querySelectorAll('.whiteboard-table tbody tr') as NodeListOf<HTMLTableRowElement>;
+    const machines = () => Array.from(fixture.nativeElement.querySelectorAll('.whiteboard-table tbody tr .machine-tag') as NodeListOf<HTMLElement>)
+      .map(tag => tag.textContent?.trim());
+    const originalOrder = machines();
+    const laterRowSelect = rows[5].querySelector('.urgent-select') as HTMLSelectElement;
+    laterRowSelect.value = '1';
+    laterRowSelect.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(machines()).toEqual(originalOrder);
+    expect(laterRowSelect.value).toBe('1');
+
+    const earlierRowSelect = rows[1].querySelector('.urgent-select') as HTMLSelectElement;
+    earlierRowSelect.value = '2';
+    earlierRowSelect.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(machines()).toEqual(originalOrder);
+    expect(board.plans[5].urgent).toBe(1);
+    expect(board.plans[1].urgent).toBe(2);
+    expect(laterRowSelect.value).toBe('1');
+    expect(earlierRowSelect.value).toBe('2');
+  });
+
+  it('shows all reference statuses after M/C NO. with soft row colors', fakeAsync(() => {
+    const fixture = TestBed.createComponent(PlanningBoardComponent);
+    const board = fixture.componentInstance;
+    fixture.detectChanges();
+    const row = fixture.nativeElement.querySelector('.whiteboard-table tbody tr') as HTMLTableRowElement;
+    expect(row.children[1].classList).toContain('status-cell');
+    expect(row.children[1].textContent).toContain('Running');
+    expect(row.children[2].querySelector('.urgent-select')).not.toBeNull();
+    expect(row.getAttribute('data-status')).toBe('running');
+    expect(getComputedStyle(row).backgroundColor).toBe('rgb(197, 233, 209)');
+    expect(getComputedStyle(row.children[0]).backgroundColor).toBe('rgb(169, 220, 188)');
+    expect(board.statusOptions.map(option => option.label)).toEqual([
+      'Running', 'Setup', 'DM Adjust', 'PD Adjust', 'QC Check', 'Die Complete Shot', 'No Load',
+    ]);
+    const filter = fixture.nativeElement.querySelector('select[aria-label="สถานะเครื่องจักร"]') as HTMLSelectElement;
+    expect(Array.from(filter.options).map(option => option.textContent?.trim()).slice(1)).toEqual(board.statusOptions.map(option => option.label));
+
+    const rowColors = [
+      'rgb(197, 233, 209)', 'rgb(204, 236, 245)', 'rgb(245, 210, 210)',
+      'rgb(241, 208, 230)', 'rgb(248, 237, 184)', 'rgb(214, 224, 250)', 'rgb(224, 229, 232)',
+    ];
+    board.statusOptions.forEach((option, index) => {
+      board.plans[0].status = option.value;
+      fixture.detectChanges();
+      expect(row.getAttribute('data-status')).toBe(option.value);
+      expect(row.children[1].textContent).toContain(option.label);
+      expect(getComputedStyle(row).backgroundColor).toBe(rowColors[index]);
+    });
+
+    board.activeCell = { machine: 'A6', field: 'status' };
+    board.cellDraft = 'setup';
+    board.saveCell();
+    fixture.detectChanges();
+    expect(row.getAttribute('data-status')).toBe('setup');
+    expect(row.children[1].textContent).toContain('Setup');
+    tick(3200);
+  }));
+
+  it('converts saved legacy machine statuses to the new choices', () => {
+    localStorage.setItem('lamination-planning-mock-v1', JSON.stringify({
+      plans: [
+        { machine: 'A6', status: 'running' },
+        { machine: 'A7', status: 'waiting' },
+        { machine: 'A8', status: 'attention' },
+        { machine: 'A9', status: 'idle' },
+      ],
+    }));
+    const board = TestBed.createComponent(PlanningBoardComponent).componentInstance;
+    expect(board.plans.map(plan => plan.status)).toEqual(['running','setup','qcCheck','noLoad']);
+  });
+
+  it('clears earlier duplicate urgent numbers when restoring saved plans', () => {
+    localStorage.setItem('lamination-planning-mock-v1', JSON.stringify({
+      plans: [{ machine: 'A6', urgent: 1 }, { machine: 'A7', urgent: 1 }, { machine: 'A8' }],
+    }));
+    const board = TestBed.createComponent(PlanningBoardComponent).componentInstance;
+    expect(board.plans.map(plan => plan.urgent)).toEqual([null,1,null]);
+    expect(board.urgencyOptions).toEqual([1,2,3]);
+  });
+
+  it('keeps the latest selected machine when restoring previously duplicated urgent numbers', () => {
+    localStorage.setItem('lamination-planning-mock-v1', JSON.stringify({
+      plans: [{ machine: 'A6', urgent: 1 }, { machine: 'A7', urgent: 1 }, { machine: 'A8' }],
+    }));
+    TestBed.inject(MachineChangeLogService).recordChange('A6','Urgent','—','1');
+    const board = TestBed.createComponent(PlanningBoardComponent).componentInstance;
+    expect(board.plans.map(plan => plan.urgent)).toEqual([1,null,null]);
+  });
+
   it('shows the four field-board tables with the columns from the reference', () => {
     const fixture = TestBed.createComponent(PlanningBoardComponent);
     fixture.detectChanges();

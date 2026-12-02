@@ -2,7 +2,9 @@ import { CommonModule } from '@angular/common';
 import { Component } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { HttpClient } from '@angular/common/http';
 import { MachineChangeLogService, MachineChangeRecord } from '../services/machine-change-log.service';
+import config from '../../config';
 
 @Component({
   selector: 'app-report',
@@ -21,8 +23,10 @@ export class ReportComponent {
   groupFilter = 'all';
   dateFilter = '';
   scopeFilter = 'all';
+  exporting = false;
+  exportError = '';
 
-  constructor(changeLog: MachineChangeLogService) {
+  constructor(changeLog: MachineChangeLogService, private http: HttpClient) {
     this.records = changeLog.getRecords();
   }
 
@@ -56,21 +60,26 @@ export class ReportComponent {
     this.scopeFilter = 'all';
   }
 
-  exportCsv(): void {
-    const headers = ['Timestamp', 'M/C No.', 'Field', 'Before', 'After', 'Name', 'Emp No', 'Section', 'Group', 'Sample'];
-    const rows = this.filteredRecords.map(record => [
-      new Date(record.timestamp).toLocaleString('th-TH'), record.machine, record.field,
-      record.previousValue, record.nextValue, record.name, record.empNo,
-      record.section, record.group, record.demo ? 'Yes' : 'No',
-    ]);
-    const csv = '\uFEFF' + [headers, ...rows].map(row => row.map(value =>
-      '"' + String(value).replace(/"/g, '""') + '"').join(',')).join('\r\n');
-    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'machine-change-report.csv';
-    link.click();
-    URL.revokeObjectURL(url);
+  exportExcel(): void {
+    if (this.exporting || this.filteredRecords.length === 0) return;
+    this.exporting = true;
+    this.exportError = '';
+    this.http.post(config.apiServer + '/api/history/exportExcel', { records: this.filteredRecords }, { responseType: 'blob' })
+      .subscribe({
+        next: blob => {
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = `machine-change-report-${new Date().toISOString().slice(0, 10)}.xlsx`;
+          link.click();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          this.exporting = false;
+        },
+        error: () => {
+          this.exportError = 'ดาวน์โหลดไฟล์ Excel ไม่สำเร็จ กรุณาลองอีกครั้ง';
+          this.exporting = false;
+        },
+      });
   }
 
   private localDate(timestamp: string): string {

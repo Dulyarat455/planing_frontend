@@ -5,6 +5,7 @@ import { SignInComponent } from './sign-in/sign-in.component';
 import { SignUpComponent } from './sign-up/sign-up.component';
 import { MachineComponent } from './machine/machine.component';
 import { DieComponent } from './die/die.component';
+import { ConfirmDieComponent } from './confirm-die/confirm-die.component';
 
 
 
@@ -36,6 +37,10 @@ export const routes: Routes = [
   {
     path: 'die',
     component: DieComponent,
+  },
+  {
+    path: 'confirm-die',
+    component: ConfirmDieComponent,
   },
   
   {

@@ -26,6 +26,7 @@ export class NavbarComponent {
     if (this.isSignInPage) return 'Sign in';
     if (this.router.url.startsWith('/signUp')) return 'Sign up';
     if (this.router.url.startsWith('/machine')) return 'Machine';
+    if (this.router.url.startsWith('/confirm-die')) return 'Confirm Die';
     if (this.router.url.startsWith('/die')) return 'Die';
     return this.isReportPage ? 'Change report' : 'Planning board';
   }

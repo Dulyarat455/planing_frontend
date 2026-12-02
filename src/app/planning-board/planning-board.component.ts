@@ -7,7 +7,7 @@ import { finalize, Subscription } from 'rxjs';
 import config from '../../config';
 import { MachineChangeLogService } from '../services/machine-change-log.service';
 
-type Status = 'running' | 'waiting' | 'attention' | 'idle';
+type Status = 'running' | 'setup' | 'dmAdjust' | 'pdAdjust' | 'qcCheck' | 'dieCompleteShot' | 'noLoad';
 type TaskType = 'request' | 'newDie' | 'scrap' | 'complete';
 type FullscreenPanel = 'board' | 'tasks' | 'image';
 type TaskField = 'date' | 'machine' | 'dieNo' | 'material' | 'partNo' | 'approve' | 'waitSale' | 'trialSpare' | 'shotQty';
@@ -15,9 +15,11 @@ type TaskValues = Record<TaskField, string>;
 interface TaskColumn { key: TaskField; label: string; }
 interface TaskGroup { type: TaskType; title: string; subtitle: string; columns: TaskColumn[]; }
 type CellField = 'stamping' | 'speed' | 'targetSpeed' | 'qc' | 'standby1' | 'sorting1' | 'standby2' | 'sorting2' | 'balance' | 'status';
+type SortingField = 'sorting1' | 'sorting2';
+type SortingValue = 'Sort' | 'No Sort';
 interface Plan {
-  machine: string; stamping: string; speed: number | null; targetSpeed: number | null;
-  qc: string; standby1: string; sorting1: boolean; standby2: string; sorting2: boolean;
+  machine: string; urgent: number | null; stamping: string; speed: number | null; targetSpeed: number | null;
+  qc: string; standby1: string; sorting1: SortingValue; standby2: string; sorting2: SortingValue;
   balance: string; status: Status; note: string;
 }
 interface Task { id: number; type: TaskType; values: TaskValues; }
@@ -29,6 +31,15 @@ const boardImageListApi = config.apiServer + '/api/board/fullscreen-images';
 const boardImageTypes = ['image/jpeg', 'image/png', 'image/webp'];
 const maxBoardImageBytes = 10 * 1024 * 1024;
 const defaultPanelDurationSeconds = 10;
+const statusOptions: {value:Status;label:string;color:string}[] = [
+  {value:'running',label:'Running',color:'#118060'},
+  {value:'setup',label:'Setup',color:'#31a6c5'},
+  {value:'dmAdjust',label:'DM Adjust',color:'#c96767'},
+  {value:'pdAdjust',label:'PD Adjust',color:'#b85ca2'},
+  {value:'qcCheck',label:'QC Check',color:'#d6b740'},
+  {value:'dieCompleteShot',label:'Die Complete Shot',color:'#526ac4'},
+  {value:'noLoad',label:'No Load',color:'#85939b'},
+];
 
 const blankTaskValues = (): TaskValues => ({
   date: '', machine: '', dieNo: '', material: '', partNo: '', approve: '', waitSale: '', trialSpare: '', shotQty: '',
@@ -40,21 +51,21 @@ const rows: [string, string, number | null, number | null, string, string, strin
   ['A7','1917-773 + 51824-33-11',600,400,'OK','1917-773 + 51824-33-11','','0.07','running'],
   ['A8','1923-754 + 2617-766',520,400,'OK','1923-754 + 2617-751','','','running'],
   ['A9','1917-802 + 2617-751',600,550,'OK','1917-802 + 2617-751','','0.10','running'],
-  ['A10','1923-754 + 2617-766',460,400,'รอตรวจ','1923-754 + 2617-751','','','attention'],
+  ['A10','1923-754 + 2617-766',460,400,'รอตรวจ','1923-754 + 2617-751','','','qcCheck'],
   ['A11','1923-737 + 2617-751',460,400,'OK','1923-770','1928-708 + 2617-751','','running'],
   ['A12','1929-701',450,250,'OK','FY4EH','1914-728','0.02','running'],
   ['B10','1914-799',400,400,'OK','2623-738','','','running'],
   ['B11','1917-779',460,400,'OK','1917-779','1914-779','','running'],
   ['B12','1917-773 + 51824-33-11',460,400,'OK','1917-773 + 51824-33-11','','','running'],
   ['B13','1917-773 + 51824-33-11',460,400,'OK','1917-773 + 2617-760','1917-773 + 51824-33-11','','running'],
-  ['C9','',null,null,'','','','','idle'],
+  ['C9','',null,null,'','','','','noLoad'],
   ['C10','2623-738',600,550,'OK','2623-738','','','running'],
   ['C11','2623-745',400,400,'OK','1917-744','2608-717','0.04','running'],
   ['C12','2617-745',400,350,'OK','2617-707','2617-743','0.08','running'],
   ['C13','1917-784',400,400,'OK','1917-784','','','running']
 ];
 const initialPlans: Plan[] = rows.map(([machine,stamping,speed,targetSpeed,qc,standby1,standby2,balance,status]) =>
-  ({machine,stamping,speed,targetSpeed,qc,standby1,sorting1: !!standby1,standby2,sorting2: !!standby2,balance,status,note:''}));
+  ({machine,urgent:null,stamping,speed,targetSpeed,qc,standby1,sorting1: standby1 ? 'No Sort' : 'Sort',standby2,sorting2: standby2 ? 'No Sort' : 'Sort',balance,status,note:''}));
 const initialTasks: Task[] = [
   {id:1,type:'request',values:{...blankTaskValues(),date:'24/11',machine:'A12',dieNo:'1923-754 / 2617-745',material:'Sx 150'}},
   {id:2,type:'newDie',values:{...blankTaskValues(),dieNo:'1940-9005',partNo:'1940-9004',approve:'Wait',waitSale:'Wait'}},
@@ -70,6 +81,8 @@ const initialTasks: Task[] = [
 })
 export class PlanningBoardComponent implements OnDestroy {
   plans = structuredClone(initialPlans);
+  readonly statusOptions = statusOptions;
+  urgencyOptions: number[] = [];
   tasks = structuredClone(initialTasks);
   metrics = {targetShot:6750,outputShot:4566.1,efficiency:85.1,targetStator:90,actualStator:100.1,targetRotor:270,actualRotor:224.2};
   search = ''; group = 'all'; statusFilter = 'all'; editingTask: Task | null = null;
@@ -118,6 +131,7 @@ export class PlanningBoardComponent implements OnDestroy {
     private readonly destroyRef: DestroyRef,
   ) {
     this.restore();
+    this.refreshUrgencyIndex();
     this.imageDurationControl.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(duration => {
       if (this.imageDurationSettingId) this.imageDurations.set(this.imageDurationSettingId, duration);
     });
@@ -135,15 +149,43 @@ export class PlanningBoardComponent implements OnDestroy {
       (this.statusFilter === 'all' || p.status === this.statusFilter) &&
       (!q || [p.machine,p.stamping,p.standby1,p.standby2,p.note].some(v => v.toLowerCase().includes(q))));
   }
+  private refreshUrgencyIndex():void {
+    this.urgencyOptions=Array.from({length:this.plans.length},(_,index)=>index+1);
+  }
   get runningCount(): number { return this.plans.filter(p => p.status === 'running').length; }
-  get attentionCount(): number { return this.plans.filter(p => p.status === 'attention' || p.status === 'waiting').length; }
-  get idleCount(): number { return this.plans.filter(p => p.status === 'idle').length; }
+  get noLoadCount(): number { return this.plans.filter(p => p.status === 'noLoad').length; }
+  get otherStatusCount(): number { return this.plans.length-this.runningCount-this.noLoadCount; }
   tasksOf(type:TaskType):Task[] { return this.tasks.filter(t => t.type === type); }
   emptyTaskRows(type:TaskType):number[] { return Array.from({length:Math.max(0,4-this.tasksOf(type).length)},(_,i)=>i); }
   columnsFor(type:TaskType):TaskColumn[] { return this.taskGroups.find(group=>group.type===type)?.columns ?? []; }
-  statusLabel(status:Status):string { return {running:'กำลังผลิต',waiting:'รอเริ่มงาน',attention:'ต้องตรวจสอบ',idle:'ว่าง'}[status]; }
+  statusLabel(status:Status):string { return statusOptions.find(option=>option.value===status)?.label ?? status; }
   fieldLabel(field:CellField):string {
     return {stamping:'Stamping',speed:'Speed (SPM)',targetSpeed:'Target speed (SPM)',qc:'QC',standby1:'Stand By 1',sorting1:'Sort 1',standby2:'Stand By 2',sorting2:'Sort 2',balance:'Balance',status:'Status'}[field];
+  }
+  setUrgency(plan:Plan, value:string):void {
+    const target=value==='' ? null : Number(value);
+    if(target!==null && (!Number.isInteger(target) || target<1 || target>this.plans.length))return;
+    const previous=plan.urgent;
+    if(previous===target)return;
+    if(target!==null){
+      for(const other of this.plans){
+        if(other!==plan && other.urgent===target){
+          other.urgent=null;
+          this.changeLog.recordChange(other.machine,'Urgent',String(target),'—');
+        }
+      }
+    }
+    plan.urgent=target;
+    this.persist();
+    this.changeLog.recordChange(plan.machine,'Urgent',previous===null?'—':String(previous),target===null?'—':String(target));
+  }
+  setSorting(plan:Plan, field:SortingField, value:string):void {
+    if(value!=='Sort' && value!=='No Sort')return;
+    if(plan[field]===value)return;
+    const previous=plan[field];
+    plan[field]=value;
+    this.persist();
+    this.changeLog.recordChange(plan.machine,this.fieldLabel(field),previous,value);
   }
   openCell(event:MouseEvent, plan:Plan, field:CellField):void {
     event.stopPropagation();
@@ -167,9 +209,10 @@ export class PlanningBoardComponent implements OnDestroy {
       if(value!==null && (!Number.isFinite(value) || value<0)){this.toast('กรุณาระบุตัวเลขที่ถูกต้อง');return;}
       plan[field]=value;
     } else if(field==='sorting1' || field==='sorting2'){
-      plan[field]=this.cellDraft==='true';
+      if(this.cellDraft!=='Sort' && this.cellDraft!=='No Sort')return;
+      plan[field]=this.cellDraft;
     } else if(field==='status'){
-      if(!['running','waiting','attention','idle'].includes(this.cellDraft))return;
+      if(!statusOptions.some(option=>option.value===this.cellDraft))return;
       plan.status=this.cellDraft as Status;
     } else {
       plan[field]=this.cellDraft.trim();
@@ -182,8 +225,7 @@ export class PlanningBoardComponent implements OnDestroy {
     }
     this.toast('บันทึก '+this.fieldLabel(field)+' ของเครื่อง '+plan.machine+' แล้ว');
   }
-  private auditValue(field:CellField,value:string|number|boolean|null):string {
-    if(field==='sorting1' || field==='sorting2') return value ? 'เรียบร้อย' : 'ยังไม่เสร็จ';
+  private auditValue(field:CellField,value:string|number|null):string {
     if(field==='status') return this.statusLabel(value as Status);
     return value===null || value==='' ? '—' : String(value);
   }
@@ -559,10 +601,43 @@ export class PlanningBoardComponent implements OnDestroy {
     try {
       const raw=localStorage.getItem('lamination-planning-mock-v1'); if(!raw)return;
       const data=JSON.parse(raw);
-      if(Array.isArray(data.plans))this.plans=data.plans;
+      if(Array.isArray(data.plans)){
+        this.plans=data.plans.map((plan:Plan):Plan=>{
+          const urgent=Number.isInteger(plan.urgent) && plan.urgent!==null && plan.urgent>0 && plan.urgent<=data.plans.length
+            ? plan.urgent : null;
+          return {...plan,urgent,status:this.restoreStatus(plan.status),sorting1:this.restoreSorting(plan.sorting1),sorting2:this.restoreSorting(plan.sorting2)};
+        });
+        const latestOwnerByRank=new Map<number,string>();
+        for(const change of this.changeLog.getRecords()){
+          if(change.demo || change.field!=='Urgent')continue;
+          const rank=Number(change.nextValue);
+          if(Number.isInteger(rank) && rank>0 && !latestOwnerByRank.has(rank))latestOwnerByRank.set(rank,change.machine);
+        }
+        const plansByRank=new Map<number,Plan[]>();
+        for(const plan of this.plans){
+          if(plan.urgent===null)continue;
+          const rankedPlans=plansByRank.get(plan.urgent) ?? [];
+          rankedPlans.push(plan);
+          plansByRank.set(plan.urgent,rankedPlans);
+        }
+        for(const [rank,rankedPlans] of plansByRank){
+          const latestMachine=latestOwnerByRank.get(rank);
+          const owner=rankedPlans.find(plan=>plan.machine===latestMachine) ?? rankedPlans[rankedPlans.length-1];
+          for(const plan of rankedPlans)if(plan!==owner)plan.urgent=null;
+        }
+      }
       if(Array.isArray(data.tasks))this.tasks=data.tasks.map((task:unknown)=>this.restoreTask(task)).filter((task:Task|null):task is Task=>task!==null);
       if(data.metrics && typeof data.metrics==='object')this.metrics={...this.metrics,...data.metrics};
     } catch { localStorage.removeItem('lamination-planning-mock-v1'); }
+  }
+  private restoreSorting(value:unknown):SortingValue {
+    return value===true || value==='OK' || value==='No Sort' ? 'No Sort' : 'Sort';
+  }
+  private restoreStatus(value:unknown):Status {
+    if(value==='waiting')return 'setup';
+    if(value==='attention')return 'qcCheck';
+    if(value==='idle')return 'noLoad';
+    return statusOptions.find(option=>option.value===value)?.value ?? 'noLoad';
   }
   private restoreTask(value:unknown):Task|null {
     if (!value || typeof value!=='object') return null;

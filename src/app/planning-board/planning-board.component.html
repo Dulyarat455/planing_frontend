@@ -51,8 +51,7 @@
         {{ runningCount }} <small>/ {{ plans.length }} เครื่อง</small>
       </div>
       <div class="metric-caption">
-        ผลิต {{ runningCount }} · ตรวจสอบ {{ attentionCount }} · ว่าง
-        {{ idleCount }}
+        Running {{ runningCount }} · No Load {{ noLoadCount }} · อื่น ๆ {{ otherStatusCount }}
       </div>
     </div>
   </section>
@@ -184,10 +183,10 @@
         </div>
       </div>
       <div class="board-legend">
-        <span><i class="legend-pin green"></i> กำลังผลิต</span
-        ><span><i class="legend-pin amber"></i> ต้องตรวจสอบ</span
-        ><span><i class="legend-pin gray"></i> ว่าง</span
-        ><span class="legend-hint"
+        @for(option of statusOptions; track option.value){
+        <span><i class="legend-pin" [style.background-color]="option.color"></i> {{ option.label }}</span>
+        }
+        <span class="legend-hint"
           ><i class="fas fa-mouse-pointer"></i> คลิกช่องเพื่อแก้ไข</span
         >
       </div>
@@ -206,10 +205,9 @@
           <option value="C">กลุ่ม C</option></select
         ><select [(ngModel)]="statusFilter" aria-label="สถานะเครื่องจักร">
           <option value="all">ทุกสถานะ</option>
-          <option value="running">กำลังผลิต</option>
-          <option value="waiting">รอเริ่มงาน</option>
-          <option value="attention">ต้องตรวจสอบ</option>
-          <option value="idle">ว่าง</option>
+          @for(option of statusOptions; track option.value){
+          <option [value]="option.value">{{ option.label }}</option>
+          }
         </select>
       </div>
       <div class="table-wrap">
@@ -217,6 +215,8 @@
           <thead>
             <tr>
               <th>M/C NO.</th>
+              <th>STATUS</th>
+              <th>URGENT</th>
               <th>STAMPING</th>
               <th>SPEED <small>SPM</small></th>
               <th>QC</th>
@@ -224,29 +224,20 @@
               <th>SORT 1</th>
               <th>STAND BY 2</th>
               <th>SORT 2</th>
-              <th>BAL.</th>
-              <th>STATUS</th>
+              <th>BAL. M/C</th>
             </tr>
           </thead>
           <tbody>
             @for(plan of visiblePlans; track plan.machine){
-            <tr
-              [class.row-waiting]="plan.status === 'waiting'"
-              [class.row-attention]="plan.status === 'attention'"
-              [class.row-idle]="plan.status === 'idle'"
-            >
+            <tr [attr.data-status]="plan.status">
               <th scope="row" class="machine-head">
                 <span class="machine-display"
                   ><span
                     class="machine-tag"
-                    [class.is-idle]="plan.status === 'idle'"
+                    [class.is-idle]="plan.status === 'noLoad'"
                     ><span
                       class="magnet"
-                      [class.warn]="
-                        plan.status === 'attention' || plan.status === 'waiting'
-                      "
-                      [class.waiting]="plan.status === 'waiting'"
-                      [class.off]="plan.status === 'idle'"
+                      [class.stopped]="plan.status !== 'running'"
                     ></span
                     >{{ plan.machine }}</span
                   >@if(isBoardFullscreen && plan.status==='running'){
@@ -377,21 +368,42 @@
                   </svg>
                   } @if(plan.status!=='running'){<span
                     class="machine-state-icon"
-                    [class.waiting]="plan.status === 'waiting'"
-                    [class.attention]="plan.status === 'attention'"
-                    [class.idle]="plan.status === 'idle'"
                     aria-hidden="true"
                     ><i
                       class="fas"
-                      [class.fa-hourglass-half]="plan.status === 'waiting'"
-                      [class.fa-exclamation-triangle]="
-                        plan.status === 'attention'
-                      "
-                      [class.fa-pause-circle]="plan.status === 'idle'"
+                      [class.fa-hourglass-half]="plan.status === 'setup'"
+                      [class.fa-exclamation-triangle]="plan.status === 'dmAdjust' || plan.status === 'pdAdjust' || plan.status === 'qcCheck'"
+                      [class.fa-check-circle]="plan.status === 'dieCompleteShot'"
+                      [class.fa-pause-circle]="plan.status === 'noLoad'"
                     ></i></span
                   >}</span
                 >
               </th>
+              <td class="status-cell">
+                <button
+                  type="button"
+                  class="board-cell"
+                  (click)="openCell($event, plan, 'status')"
+                  [attr.aria-label]="'แก้ไขสถานะเครื่อง ' + plan.machine"
+                >
+                  <span class="status">{{ statusLabel(plan.status) }}</span>
+                </button>
+              </td>
+              <td>
+                <select
+                  class="urgent-select"
+                  [class.is-urgent]="plan.urgent !== null && plan.urgent <= 5"
+                  [class.is-normal]="plan.urgent !== null && plan.urgent > 5"
+                  [value]="plan.urgent ?? ''"
+                  (change)="setUrgency(plan, $any($event.target).value)"
+                  [attr.aria-label]="'ลำดับความสำคัญเครื่อง ' + plan.machine"
+                >
+                  <option value="">—</option>
+                  @for(rank of urgencyOptions; track rank){
+                  <option [value]="rank">{{ rank }}</option>
+                  }
+                </select>
+              </td>
               <td>
                 <button
                   type="button"
@@ -444,18 +456,16 @@
                 </button>
               </td>
               <td>
-                <button
-                  type="button"
-                  class="board-cell"
-                  (click)="openCell($event, plan, 'sorting1')"
-                  [attr.aria-label]="
-                    'แก้ไข Sorting Case 1 เครื่อง ' + plan.machine
-                  "
+                <select
+                  class="sorting-select"
+                  [class.is-sorting]="plan.sorting1 === 'Sort'"
+                  [value]="plan.sorting1"
+                  (change)="setSorting(plan, 'sorting1', $any($event.target).value)"
+                  [attr.aria-label]="'Sort 1 เครื่อง ' + plan.machine"
                 >
-                  <span class="sort magnet-sort" [class.done]="plan.sorting1"
-                    ><i class="fas fa-check"></i
-                  ></span>
-                </button>
+                  <option value="Sort">Sort</option>
+                  <option value="No Sort">No Sort</option>
+                </select>
               </td>
               <td>
                 <button
@@ -468,18 +478,16 @@
                 </button>
               </td>
               <td>
-                <button
-                  type="button"
-                  class="board-cell"
-                  (click)="openCell($event, plan, 'sorting2')"
-                  [attr.aria-label]="
-                    'แก้ไข Sorting Case 2 เครื่อง ' + plan.machine
-                  "
+                <select
+                  class="sorting-select"
+                  [class.is-sorting]="plan.sorting2 === 'Sort'"
+                  [value]="plan.sorting2"
+                  (change)="setSorting(plan, 'sorting2', $any($event.target).value)"
+                  [attr.aria-label]="'Sort 2 เครื่อง ' + plan.machine"
                 >
-                  <span class="sort magnet-sort" [class.done]="plan.sorting2"
-                    ><i class="fas fa-check"></i
-                  ></span>
-                </button>
+                  <option value="Sort">Sort</option>
+                  <option value="No Sort">No Sort</option>
+                </select>
               </td>
               <td>
                 <button
@@ -491,34 +499,17 @@
                   {{ plan.balance || "＋" }}
                 </button>
               </td>
-              <td>
-                <button
-                  type="button"
-                  class="board-cell"
-                  (click)="openCell($event, plan, 'status')"
-                  [attr.aria-label]="'แก้ไขสถานะเครื่อง ' + plan.machine"
-                >
-                  <span
-                    class="status"
-                    [class.running]="plan.status === 'running'"
-                    [class.waiting]="plan.status === 'waiting'"
-                    [class.attention]="plan.status === 'attention'"
-                    [class.idle]="plan.status === 'idle'"
-                    >{{ statusLabel(plan.status) }}</span
-                  >
-                </button>
-              </td>
             </tr>
             } @if(visiblePlans.length===0){
             <tr>
-              <td colspan="10" class="empty">ไม่พบข้อมูลที่ตรงกับการค้นหา</td>
+              <td colspan="11" class="empty">ไม่พบข้อมูลที่ตรงกับการค้นหา</td>
             </tr>
             } @for(slot of placeholderSlots; track slot){
             <tr class="placeholder-row">
               <th scope="row" class="machine-head">
                 <span class="machine-tag is-idle">—</span>
               </th>
-              <td colspan="9">
+              <td colspan="10">
                 ช่องสำหรับเครื่องที่ {{ plans.length + slot }} ·
                 รอระบุรหัสเครื่อง
               </td>
@@ -726,18 +717,17 @@
       [(ngModel)]="cellDraft"
       aria-label="สถานะ"
     >
-      <option value="running">กำลังผลิต</option>
-      <option value="waiting">รอเริ่มงาน</option>
-      <option value="attention">ต้องตรวจสอบ</option>
-      <option value="idle">ว่าง</option></select
+      @for(option of statusOptions; track option.value){
+      <option [value]="option.value">{{ option.label }}</option>
+      }</select
     >} @else if(activeCell.field==='sorting1' ||
     activeCell.field==='sorting2'){<select
       name="cell"
       [(ngModel)]="cellDraft"
-      aria-label="Sorting Case"
+      [attr.aria-label]="fieldLabel(activeCell.field)"
     >
-      <option value="true">เสร็จแล้ว / OK</option>
-      <option value="false">ยังไม่เสร็จ</option></select
+      <option value="Sort">Sort</option>
+      <option value="No Sort">No Sort</option></select
     >} @else if(activeCell.field==='qc'){<select
       name="cell"
       [(ngModel)]="cellDraft"

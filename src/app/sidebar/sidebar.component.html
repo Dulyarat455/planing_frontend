@@ -28,6 +28,7 @@
   <div class="nav-caption">WORKSPACE</div>
   <nav aria-label="เมนูหลัก">
     <a routerLink="/planning" routerLinkActive="active" class="nav-item" (click)="navigate.emit()"><i class="fas fa-th-large"></i> Planning board</a>
+    <a routerLink="/confirm-die" routerLinkActive="active" ariaCurrentWhenActive="page" class="nav-item confirm-die-link" (click)="navigate.emit()"><i class="fas fa-clipboard-check" aria-hidden="true"></i><span class="confirm-die-label"><strong>ยืนยันแม่พิมพ์</strong><small>Confirm Die</small></span></a>
     <a routerLink="/report" routerLinkActive="active" class="nav-item" (click)="navigate.emit()"><i class="fas fa-clipboard-list"></i> Change report</a>
     @if (isAdmin) {
       <a routerLink="/signUp" routerLinkActive="active" ariaCurrentWhenActive="page" class="nav-item" (click)="navigate.emit()"><i class="fas fa-users-cog" aria-hidden="true"></i> จัดการผู้ใช้งาน</a>

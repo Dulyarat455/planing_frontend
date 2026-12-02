@@ -1,0 +1,143 @@
+<main class="confirm-page">
+  <header class="hero">
+    <div class="hero-copy">
+      <span class="eyebrow"><i class="fas fa-tools" aria-hidden="true"></i> DIE READINESS / LAMINATION</span>
+      <h1>Confirm Die</h1>
+      <p>ตรวจความพร้อมของแม่พิมพ์ก่อนส่งขึ้นเครื่อง เพื่อให้ทีมผลิตเห็นสถานะที่ชัดเจน</p>
+    </div>
+    <div class="hero-mark" aria-hidden="true"><i class="fas fa-clipboard-check"></i></div>
+  </header>
+
+  <div class="demo-notice" role="note">
+    <i class="fas fa-info-circle" aria-hidden="true"></i>
+    <span><strong>ข้อมูลตัวอย่าง</strong> รายการและการยืนยันในหน้านี้ยังไม่บันทึกหรือส่งไป backend เมื่อโหลดหน้าใหม่ข้อมูลจะกลับค่าเดิม</span>
+  </div>
+  @if (feedback) { <p class="feedback" role="status">{{ feedback }}</p> }
+
+  <section class="stats" aria-label="สรุปสถานะแม่พิมพ์">
+    <div class="stat stat-all">
+      <span class="stat-icon"><i class="fas fa-layer-group" aria-hidden="true"></i></span>
+      <span class="stat-copy"><small>รายการทั้งหมด</small><strong>{{ counts().all }}</strong><em>รายการ</em></span>
+    </div>
+    <div class="stat stat-pending">
+      <span class="stat-icon"><i class="far fa-clock" aria-hidden="true"></i></span>
+      <span class="stat-copy"><small>รอยืนยัน</small><strong>{{ counts().pending }}</strong><em>รายการ</em></span>
+    </div>
+    <div class="stat stat-ready">
+      <span class="stat-icon"><i class="fas fa-check" aria-hidden="true"></i></span>
+      <span class="stat-copy"><small>พร้อมใช้</small><strong>{{ counts().ready }}</strong><em>รายการ</em></span>
+    </div>
+    <div class="stat stat-hold">
+      <span class="stat-icon"><i class="fas fa-exclamation" aria-hidden="true"></i></span>
+      <span class="stat-copy"><small>ยังไม่พร้อม</small><strong>{{ counts().hold }}</strong><em>รายการ</em></span>
+    </div>
+  </section>
+
+  <div class="content-grid">
+    <section class="queue-card" aria-labelledby="queue-title">
+      <div class="section-heading">
+        <div>
+          <span class="section-kicker">{{ historyMode() ? 'DIE HISTORY' : 'DIE QUEUE' }}</span>
+          <h2 id="queue-title">{{ historyMode() ? 'ประวัติการยืนยัน' : 'รายการแม่พิมพ์' }}</h2>
+          <p>แสดง {{ filtered().length }} จาก {{ historyMode() ? counts().confirmed : counts().all }} รายการ</p>
+        </div>
+        <span class="queue-count">{{ historyMode() ? counts().confirmed + ' ตรวจแล้ว' : counts().pending + ' รอยืนยัน' }}</span>
+      </div>
+
+      <div class="filters">
+        <label class="search-field">
+          <span>ค้นหาแม่พิมพ์</span>
+          <span class="input-wrap"><i class="fas fa-search" aria-hidden="true"></i><input type="search" placeholder="Die No., Part No., เครื่อง..." autocomplete="off" [ngModel]="search()" (ngModelChange)="setSearch($event)" /></span>
+        </label>
+        <label class="group-field">
+          <span>กลุ่มเครื่อง</span>
+          <select [ngModel]="groupFilter()" (ngModelChange)="setGroupFilter($event)">
+            <option value="all">ทุกกลุ่ม</option>
+            @for (group of groups(); track group) { <option [value]="group">กลุ่ม {{ group }}</option> }
+          </select>
+        </label>
+        <label class="status-field">
+          <span>สถานะรายการ</span>
+          <select [ngModel]="statusFilter()" (ngModelChange)="setStatusFilter($event)">
+            <option value="pending">รอยืนยัน</option>
+            <option value="confirmed">ยืนยันแล้ว</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="table-scroll" role="region" aria-labelledby="queue-title" tabindex="0">
+        <table>
+          <thead><tr><th scope="col">แม่พิมพ์ / Part No.</th><th scope="col">เครื่อง</th><th scope="col">{{ historyMode() ? 'เวลาที่ยืนยัน' : 'เวลาที่แจ้ง' }}</th><th scope="col">สถานะ</th><th scope="col"><span class="sr-only">เปิดรายละเอียด</span></th></tr></thead>
+          <tbody>
+            @for (die of filtered(); track die.id) {
+              <tr [class.active-row]="selectedId() === die.id">
+                <td><strong class="die-number">{{ die.dieNo }}</strong><small class="subtext">{{ die.partNo }} · {{ die.id }}</small></td>
+                <td><strong>{{ die.machine }}</strong><small class="subtext">กลุ่ม {{ die.group }}</small></td>
+                <td class="request-time">{{ historyMode() ? die.reviewedAt : die.requestedAt }}</td>
+                <td><span class="status" [class.pending]="die.status === 'pending'" [class.ready]="die.status === 'ready'" [class.hold]="die.status === 'hold'">
+                  <span class="status-dot"></span>{{ die.status === 'pending' ? 'รอยืนยัน' : die.status === 'ready' ? 'พร้อมใช้' : 'ยังไม่พร้อม' }}
+                </span></td>
+                <td><button type="button" class="row-action" [attr.aria-label]="'ดูรายละเอียด ' + die.dieNo" [attr.aria-current]="selectedId() === die.id ? 'true' : null" (click)="selectDie(die)"><i class="fas fa-chevron-right" aria-hidden="true"></i></button></td>
+              </tr>
+            } @empty {
+              <tr><td colspan="5" class="empty-state"><i class="fas fa-search" aria-hidden="true"></i><strong>{{ historyMode() && !counts().confirmed ? 'ยังไม่มีประวัติการยืนยัน' : 'ไม่พบรายการที่ตรงกับตัวกรอง' }}</strong><span>{{ historyMode() && !counts().confirmed ? 'รายการที่ตรวจแล้วจะปรากฏที่นี่' : 'ลองเปลี่ยนคำค้นหรือเลือกสถานะอื่น' }}</span></td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="detail-card" aria-labelledby="detail-title">
+      @if (selected(); as die) {
+        <div class="detail-heading">
+          <div><span class="section-kicker">INSPECTION DETAIL</span><h2 id="detail-title">{{ historyMode() ? 'ผลการตรวจ' : 'ตรวจความพร้อม' }}</h2></div>
+          <span class="detail-id">{{ die.id }}</span>
+        </div>
+        <div class="die-feature">
+          <span class="feature-icon"><i class="fas fa-tools" aria-hidden="true"></i></span>
+          <div><small>DIE NUMBER</small><strong>{{ die.dieNo }}</strong><span>Part No. {{ die.partNo }}</span></div>
+          <span class="status" [class.pending]="die.status === 'pending'" [class.ready]="die.status === 'ready'" [class.hold]="die.status === 'hold'">
+            <span class="status-dot"></span>{{ die.status === 'pending' ? 'รอยืนยัน' : die.status === 'ready' ? 'พร้อมใช้' : 'ยังไม่พร้อม' }}
+          </span>
+        </div>
+
+        <dl class="detail-grid">
+          <div><dt>เครื่องที่ใช้</dt><dd>{{ die.machine }} <span>· กลุ่ม {{ die.group }}</span></dd></div>
+          <div><dt>ผู้แจ้ง</dt><dd>{{ die.requestedBy }}</dd></div>
+          <div><dt>เวลาที่แจ้ง</dt><dd>{{ die.requestedAt }}</dd></div>
+          <div><dt>เหตุผลที่ขอตรวจ</dt><dd>{{ die.reason }}</dd></div>
+        </dl>
+
+        @if (die.status === 'pending') {
+          <div class="actions">
+            <button type="button" class="hold-button" (click)="openHoldDialog()"><i class="fas fa-times-circle" aria-hidden="true"></i> ยังไม่พร้อม</button>
+            <button type="button" class="ready-button" [disabled]="!canMarkReady" (click)="markReady()"><i class="fas fa-check-circle" aria-hidden="true"></i> ยืนยันพร้อมใช้</button>
+          </div>
+        } @else {
+          <div class="decision-result" [class.hold-result]="die.status === 'hold'">
+            <i class="fas" [class.fa-check-circle]="die.status === 'ready'" [class.fa-exclamation-circle]="die.status === 'hold'" aria-hidden="true"></i>
+            <div><strong>{{ die.status === 'ready' ? 'ยืนยันว่าพร้อมใช้แล้ว' : 'ระบุว่ายังไม่พร้อมใช้งาน' }}</strong><span>ตัวอย่างผลการตรวจ · {{ die.reviewedAt }}</span></div>
+          </div>
+          @if (die.status === 'hold' && die.decisionNote) {
+            <p class="decision-note"><strong>เหตุผล:</strong> {{ die.decisionNote }}</p>
+          }
+        }
+      } @else {
+        <div class="no-selection"><i class="far fa-clipboard" aria-hidden="true"></i><h2 id="detail-title">เลือกรายการเพื่อตรวจสอบ</h2><p>รายการที่เลือกจะแสดงรายละเอียดและช่องยืนยันความพร้อมที่นี่</p></div>
+      }
+    </section>
+  </div>
+
+  <dialog #holdDialog class="hold-dialog" aria-labelledby="hold-dialog-title" aria-describedby="hold-dialog-description" (close)="note = ''">
+    <div class="dialog-heading">
+      <span class="dialog-icon"><i class="fas fa-exclamation-circle" aria-hidden="true"></i></span>
+      <div><h2 id="hold-dialog-title">ระบุเหตุผลที่ยังไม่พร้อม</h2><p id="hold-dialog-description">{{ selected()?.dieNo }} · {{ selected()?.partNo }}</p></div>
+    </div>
+    <label class="note-field" for="confirm-note">หมายเหตุการตรวจ <span>(จำเป็น)</span></label>
+    <textarea id="confirm-note" rows="4" placeholder="ระบุสิ่งที่พบหรือสิ่งที่ต้องแก้ไข..." [(ngModel)]="note" required></textarea>
+    <div class="dialog-actions">
+      <button type="button" class="cancel-button" (click)="holdDialog.close()">ยกเลิก</button>
+      <button type="button" class="hold-button" [disabled]="!canMarkHold" (click)="confirmHold()">ยืนยันยังไม่พร้อม</button>
+    </div>
+  </dialog>
+</main>
