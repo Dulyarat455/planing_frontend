@@ -35,6 +35,8 @@ export class ReportComponent {
   get latestRecord(): MachineChangeRecord | undefined { return this.records[0]; }
   get machineOptions(): string[] { return [...new Set(this.records.map(record => record.machine))].sort(); }
   get fieldOptions(): string[] { return [...new Set(this.records.map(record => record.field))].sort(); }
+  get sectionOptions(): string[] { return [...new Set(this.records.map(record => record.section))].sort(); }
+  get groupOptions(): string[] { return [...new Set(this.records.map(record => record.group))].sort(); }
 
   get filteredRecords(): MachineChangeRecord[] {
     const query = this.search.trim().toLowerCase();

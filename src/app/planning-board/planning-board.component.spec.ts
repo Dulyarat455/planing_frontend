@@ -4,6 +4,7 @@ import { fakeAsync, TestBed, tick } from '@angular/core/testing';
 import config from '../../config';
 import { PlanningBoardComponent } from './planning-board.component';
 import { MachineChangeLogService } from '../services/machine-change-log.service';
+import { PlanningAuthService } from '../services/planning-auth.service';
 
 const imageEndpoint = config.apiServer + '/api/board/fullscreen-image';
 const imageListEndpoint = config.apiServer + '/api/board/fullscreen-images';
@@ -27,13 +28,17 @@ describe('PlanningBoardComponent change history', () => {
       imports: [PlanningBoardComponent],
       providers: [provideHttpClient(), provideHttpClientTesting()],
     }).compileComponents();
+    TestBed.inject(PlanningAuthService).acceptLogin({
+      token: 'board-session', name: 'Board tester', empNo: 'BOARD1', role: 'User',
+      groupName: 'Lamination', sectionName: 'PD',
+    });
   });
   afterEach(() => {
     TestBed.inject(HttpTestingController).verify();
     localStorage.removeItem('lamination-planning-mock-v1');
     localStorage.removeItem('planning_change_logs_v1');
     localStorage.removeItem('planning_operator_v1');
-    localStorage.removeItem('planning_token');
+    TestBed.inject(PlanningAuthService).endPreview();
   });
 
   it('records the machine field edited on the board', fakeAsync(() => {
@@ -48,7 +53,70 @@ describe('PlanningBoardComponent change history', () => {
     expect(record.field).toBe('Stamping');
     expect(record.previousValue).toBe('1917-802 + 2617-751');
     expect(record.nextValue).toBe('1917-999');
+    expect(record.name).toBe('Board tester');
+    expect(record.empNo).toBe('BOARD1');
     expect(record.demo).toBeFalse();
+    tick(3200);
+  }));
+
+  it('keeps guest Planning read-only while allowing fullscreen rotation', () => {
+    TestBed.inject(PlanningAuthService).endPreview();
+    spyOn(document.documentElement, 'requestFullscreen').and.resolveTo();
+    const fixture = TestBed.createComponent(PlanningBoardComponent);
+    const board = fixture.componentInstance;
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.heading-actions .btn')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.task-title .add')).toBeNull();
+    expect(Array.from(fixture.nativeElement.querySelectorAll('.whiteboard-table .board-cell')).every((button: any) => button.disabled)).toBeTrue();
+    expect(Array.from(fixture.nativeElement.querySelectorAll('.whiteboard-table select')).every((select: any) => select.disabled)).toBeTrue();
+
+    board.activeCell = { machine: 'A6', field: 'dieShotAlarm' };
+    board.cellDraft = '12000';
+    board.saveCell();
+    board.setUrgency(board.plans[0], '1');
+    board.openTask('request');
+    board.saveMetrics();
+    expect(board.plans[0].dieShotAlarm).toBeNull();
+    expect(board.plans[0].urgent).toBeNull();
+    expect(board.editingTask).toBeNull();
+    expect(localStorage.getItem('lamination-planning-mock-v1')).toBeNull();
+    expect(localStorage.getItem('planning_change_logs_v1')).toBeNull();
+
+    board.toggleBoardFullscreen();
+    board.showFullscreenMenu = true;
+    fixture.detectChanges();
+    expect(board.isBoardFullscreen).toBeTrue();
+    expect(fixture.nativeElement.querySelector('.panel-autoplay-settings input')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.panel-autoplay-start')).not.toBeNull();
+    board.startAutoPlay(new MouseEvent('click'));
+    expect(board.isAutoPlaying).toBeTrue();
+    board.stopAutoPlay();
+  });
+
+  it('shows and saves a whole-shot die alarm threshold per machine', fakeAsync(() => {
+    const fixture = TestBed.createComponent(PlanningBoardComponent);
+    const board = fixture.componentInstance;
+    fixture.detectChanges();
+
+    const header = fixture.nativeElement.querySelector('.whiteboard-table thead th:last-child') as HTMLElement;
+    expect(header.textContent?.replace(/\s+/g, ' ').trim()).toBe('DIE SHOT ALARM');
+    board.activeCell = { machine: 'A6', field: 'dieShotAlarm' };
+    board.cellDraft = '12000';
+    board.saveCell();
+    fixture.detectChanges();
+
+    const row = fixture.nativeElement.querySelector('.whiteboard-table tbody tr') as HTMLTableRowElement;
+    expect(row.lastElementChild?.textContent?.trim()).toBe('12000');
+    expect(board.plans[0].dieShotAlarm).toBe(12000);
+    expect(JSON.parse(localStorage.getItem('lamination-planning-mock-v1') || '{}').plans[0].dieShotAlarm).toBe(12000);
+    const change = TestBed.inject(MachineChangeLogService).getRecords()[0];
+    expect([change.field, change.previousValue, change.nextValue]).toEqual(['Die Shot Alarm', '—', '12000']);
+
+    board.activeCell = { machine: 'A6', field: 'dieShotAlarm' };
+    board.cellDraft = '1.5';
+    board.saveCell();
+    expect(board.plans[0].dieShotAlarm).toBe(12000);
     tick(3200);
   }));
 
@@ -288,6 +356,21 @@ describe('PlanningBoardComponent change history', () => {
     expect(board.tasksOf('scrap')[0].values.partNo).toBe('TEST-001');
     expect((fixture.nativeElement.querySelector('.task-section--scrap .task-row') as HTMLElement).textContent).toContain('Sample');
     expect(JSON.parse(localStorage.getItem('lamination-planning-mock-v1') || '{}').tasks.length).toBe(4);
+    expect(TestBed.inject(MachineChangeLogService).getRecords()[0]).toEqual(jasmine.objectContaining({
+      field: 'Board task', name: 'Board tester', previousValue: '—',
+    }));
+    tick(3200);
+  }));
+
+  it('records a saved production metric with the logged-in employee', fakeAsync(() => {
+    const board = TestBed.createComponent(PlanningBoardComponent).componentInstance;
+    board.openMetrics();
+    board.metrics.outputShot = 4700;
+    board.saveMetrics();
+    expect(TestBed.inject(MachineChangeLogService).getRecords()[0]).toEqual(jasmine.objectContaining({
+      field: 'Output Shot', previousValue: '4566.1', nextValue: '4700',
+      name: 'Board tester', empNo: 'BOARD1',
+    }));
     tick(3200);
   }));
 

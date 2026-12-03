@@ -1,14 +1,21 @@
 import { TestBed } from '@angular/core/testing';
 import { MachineChangeLogService } from './machine-change-log.service';
+import { PlanningAuthService } from './planning-auth.service';
 
 describe('MachineChangeLogService', () => {
   beforeEach(() => {
     localStorage.removeItem('planning_operator_v1');
     localStorage.removeItem('planning_change_logs_v1');
+    localStorage.removeItem('planning_token');
+    localStorage.removeItem('planning_employee_no');
+    localStorage.removeItem('planning_user_v1');
   });
   afterEach(() => {
     localStorage.removeItem('planning_operator_v1');
     localStorage.removeItem('planning_change_logs_v1');
+    localStorage.removeItem('planning_token');
+    localStorage.removeItem('planning_employee_no');
+    localStorage.removeItem('planning_user_v1');
   });
 
   it('keeps the recorder snapshot and before/after values at the time of change', () => {
@@ -35,5 +42,17 @@ describe('MachineChangeLogService', () => {
     const count = service.getRecords().length;
     service.recordChange('A6', 'QC', 'OK', 'OK');
     expect(service.getRecords().length).toBe(count);
+  });
+
+  it('uses the signed-in employee for a new change record', () => {
+    TestBed.inject(PlanningAuthService).acceptLogin({
+      token: 'employee-session', name: 'Operator', empNo: 'EMP42', role: 'User',
+      groupName: 'Press line', sectionName: 'Lamination',
+    });
+    const service = TestBed.inject(MachineChangeLogService);
+    service.recordChange('A6', 'QC', 'OK', 'NG');
+    expect(service.getRecords()[0]).toEqual(jasmine.objectContaining({
+      name: 'Operator', empNo: 'EMP42', section: 'Lamination', group: 'Press line',
+    }));
   });
 });

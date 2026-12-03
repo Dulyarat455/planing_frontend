@@ -30,8 +30,8 @@
         <label class="search-field"><i class="fas fa-search"></i><input type="search" [(ngModel)]="search" placeholder="ค้นหาเครื่อง / ค่า / ชื่อ / รหัสพนักงาน" aria-label="ค้นหารายการ"></label>
         <select [(ngModel)]="machineFilter" aria-label="กรองเครื่องจักร"><option value="all">ทุกเครื่อง</option>@for(machine of machineOptions;track machine){<option [value]="machine">{{machine}}</option>}</select>
         <select [(ngModel)]="fieldFilter" aria-label="กรอง Field"><option value="all">ทุก Field</option>@for(field of fieldOptions;track field){<option [value]="field">{{field}}</option>}</select>
-        <select [(ngModel)]="sectionFilter" aria-label="กรอง Section"><option value="all">ทุก Section</option><option value="PD">PD</option><option value="QC">QC</option><option value="PC">PC</option></select>
-        <select [(ngModel)]="groupFilter" aria-label="กรอง Group"><option value="all">ทุก Group</option><option value="General">General</option><option value="Lamination">Lamination</option><option value="Stator">Stator</option></select>
+        <select [(ngModel)]="sectionFilter" aria-label="กรอง Section"><option value="all">ทุก Section</option>@for(section of sectionOptions;track section){<option [value]="section">{{section}}</option>}</select>
+        <select [(ngModel)]="groupFilter" aria-label="กรอง Group"><option value="all">ทุก Group</option>@for(group of groupOptions;track group){<option [value]="group">{{group}}</option>}</select>
         <input type="date" [(ngModel)]="dateFilter" aria-label="กรองวันที่">
         <select [(ngModel)]="scopeFilter" aria-label="กรองประเภทข้อมูล"><option value="all">ทั้งหมด</option><option value="recorded">บันทึกจริง</option><option value="demo">ตัวอย่าง</option></select>
       </div>

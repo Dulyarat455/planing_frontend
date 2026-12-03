@@ -7,12 +7,12 @@
     </div>
     <div class="heading-actions">
       <span class="demo"><i class="fas fa-flask"></i> Mockup data</span
-      ><button class="btn secondary" type="button" (click)="showMetrics = true">
+      >@if(canEdit){<button class="btn secondary" type="button" (click)="openMetrics()">
         <i class="fas fa-pen"></i> แก้ไขผลการผลิต
       </button>
       <button class="btn secondary open-image-manager" type="button" (click)="openImageManager(boardImageManager)">
         <i class="fas fa-image" aria-hidden="true"></i> แนบรูปเต็มจอ
-      </button>
+      </button>}
     </div>
   </div>
   <section class="metric-grid" aria-label="สรุปการผลิต">
@@ -113,14 +113,14 @@
             <small>{{ section.subtitle }}</small>
           </div>
           <span class="task-count" [attr.aria-label]="tasksOf(section.type).length + ' รายการ'">{{ tasksOf(section.type).length }}</span>
-          <button
+          @if(canEdit){<button
             type="button"
             class="add"
             [attr.aria-label]="'เพิ่มรายการ ' + section.title"
             (click)="openTask(section.type)"
           >
             <i class="fas fa-plus"></i>
-          </button>
+          </button>}
         </div>
         <div class="task-table-wrap">
           <table class="task-table" [attr.aria-label]="section.title">
@@ -129,7 +129,7 @@
             </tr></thead>
             <tbody>
               @for(task of tasksOf(section.type); track task.id){
-                <tr class="task-row" tabindex="0" role="button" [attr.aria-label]="'แก้ไขรายการ ' + section.title" (click)="openTask(section.type, task)" (keydown.enter)="openTask(section.type, task)" (keydown.space)="$event.preventDefault(); openTask(section.type, task)">
+                <tr class="task-row" [class.is-readonly]="!canEdit" [attr.tabindex]="canEdit ? 0 : null" [attr.role]="canEdit ? 'button' : null" [attr.aria-label]="canEdit ? 'แก้ไขรายการ ' + section.title : null" (click)="openTask(section.type, task)" (keydown.enter)="openTask(section.type, task)" (keydown.space)="$event.preventDefault(); openTask(section.type, task)">
                   @for(column of section.columns; track column.key){<td [title]="task.values[column.key]">{{ task.values[column.key] }}</td>}
                 </tr>
               }
@@ -225,6 +225,7 @@
               <th>STAND BY 2</th>
               <th>SORT 2</th>
               <th>BAL. M/C</th>
+              <th>DIE SHOT <small>ALARM</small></th>
             </tr>
           </thead>
           <tbody>
@@ -384,6 +385,7 @@
                   type="button"
                   class="board-cell"
                   (click)="openCell($event, plan, 'status')"
+                  [disabled]="!canEdit"
                   [attr.aria-label]="'แก้ไขสถานะเครื่อง ' + plan.machine"
                 >
                   <span class="status">{{ statusLabel(plan.status) }}</span>
@@ -396,6 +398,7 @@
                   [class.is-normal]="plan.urgent !== null && plan.urgent > 5"
                   [value]="plan.urgent ?? ''"
                   (change)="setUrgency(plan, $any($event.target).value)"
+                  [disabled]="!canEdit"
                   [attr.aria-label]="'ลำดับความสำคัญเครื่อง ' + plan.machine"
                 >
                   <option value="">—</option>
@@ -409,6 +412,7 @@
                   type="button"
                   class="board-cell marker-blue"
                   (click)="openCell($event, plan, 'stamping')"
+                  [disabled]="!canEdit"
                   [attr.aria-label]="'แก้ไข Stamping เครื่อง ' + plan.machine"
                 >
                   {{ plan.stamping || "＋ เขียนงาน" }}
@@ -419,6 +423,7 @@
                   type="button"
                   class="board-cell speed-button marker-blue"
                   (click)="openCell($event, plan, 'speed')"
+                  [disabled]="!canEdit"
                   [attr.aria-label]="'แก้ไข Speed เครื่อง ' + plan.machine"
                 >
                   {{ plan.speed ?? "＋" }}</button
@@ -426,6 +431,7 @@
                   type="button"
                   class="speed-target marker-green"
                   (click)="openCell($event, plan, 'targetSpeed')"
+                  [disabled]="!canEdit"
                   [attr.aria-label]="
                     'แก้ไข Target speed เครื่อง ' + plan.machine
                   "
@@ -438,6 +444,7 @@
                   type="button"
                   class="board-cell"
                   (click)="openCell($event, plan, 'qc')"
+                  [disabled]="!canEdit"
                   [attr.aria-label]="'แก้ไข QC เครื่อง ' + plan.machine"
                 >
                   <span class="qc" [class.wait]="plan.qc && plan.qc !== 'OK'">{{
@@ -450,6 +457,7 @@
                   type="button"
                   class="board-cell marker-blue"
                   (click)="openCell($event, plan, 'standby1')"
+                  [disabled]="!canEdit"
                   [attr.aria-label]="'แก้ไข Stand By 1 เครื่อง ' + plan.machine"
                 >
                   {{ plan.standby1 || "＋ เขียนงาน" }}
@@ -461,6 +469,7 @@
                   [class.is-sorting]="plan.sorting1 === 'Sort'"
                   [value]="plan.sorting1"
                   (change)="setSorting(plan, 'sorting1', $any($event.target).value)"
+                  [disabled]="!canEdit"
                   [attr.aria-label]="'Sort 1 เครื่อง ' + plan.machine"
                 >
                   <option value="Sort">Sort</option>
@@ -472,6 +481,7 @@
                   type="button"
                   class="board-cell marker-blue"
                   (click)="openCell($event, plan, 'standby2')"
+                  [disabled]="!canEdit"
                   [attr.aria-label]="'แก้ไข Stand By 2 เครื่อง ' + plan.machine"
                 >
                   {{ plan.standby2 || "＋ เขียนงาน" }}
@@ -483,6 +493,7 @@
                   [class.is-sorting]="plan.sorting2 === 'Sort'"
                   [value]="plan.sorting2"
                   (change)="setSorting(plan, 'sorting2', $any($event.target).value)"
+                  [disabled]="!canEdit"
                   [attr.aria-label]="'Sort 2 เครื่อง ' + plan.machine"
                 >
                   <option value="Sort">Sort</option>
@@ -494,15 +505,27 @@
                   type="button"
                   class="board-cell marker-red"
                   (click)="openCell($event, plan, 'balance')"
+                  [disabled]="!canEdit"
                   [attr.aria-label]="'แก้ไข Balance เครื่อง ' + plan.machine"
                 >
                   {{ plan.balance || "＋" }}
                 </button>
               </td>
+              <td>
+                <button
+                  type="button"
+                  class="board-cell marker-red"
+                  (click)="openCell($event, plan, 'dieShotAlarm')"
+                  [disabled]="!canEdit"
+                  [attr.aria-label]="'แก้ไขจำนวน Shot ที่ตั้งเตือน เครื่อง ' + plan.machine"
+                >
+                  {{ plan.dieShotAlarm ?? "＋" }}
+                </button>
+              </td>
             </tr>
             } @if(visiblePlans.length===0){
             <tr>
-              <td colspan="11" class="empty">ไม่พบข้อมูลที่ตรงกับการค้นหา</td>
+              <td colspan="12" class="empty">ไม่พบข้อมูลที่ตรงกับการค้นหา</td>
             </tr>
             }
           </tbody>
@@ -535,7 +558,7 @@
   <div class="board-image-manager-body">
     <div class="board-image-manager-toolbar">
       <input #boardImageInput type="file" [accept]="boardImageAccept" (change)="uploadBoardImage(boardImageInput)" hidden />
-      <button class="btn primary" type="button" [disabled]="isUploadingImage || deletingImageId !== null" (click)="chooseBoardImage(boardImageInput)">
+      <button class="btn primary" type="button" [disabled]="!canEdit || isUploadingImage || deletingImageId !== null" (click)="chooseBoardImage(boardImageInput)">
         <i class="fas fa-plus" aria-hidden="true"></i> {{ isUploadingImage ? 'กำลังเพิ่ม…' : 'เพิ่มรูป' }}
       </button>
       <span>JPG, PNG, WebP · ไม่เกิน 10 MB ต่อรูป</span>
@@ -556,11 +579,11 @@
         @for (image of boardImages; track image.id) {
           <li [class.image-row-moved]="lastMovedBoardImageId === image.id">
             <div class="board-image-reorder" role="group" [attr.aria-label]="'จัดลำดับ ' + image.name">
-              <button class="btn secondary move-board-image-up" type="button" [disabled]="$first" title="เลื่อนขึ้น"
+              <button class="btn secondary move-board-image-up" type="button" [disabled]="!canEdit || $first" title="เลื่อนขึ้น"
                 [attr.aria-label]="'เลื่อนขึ้น ' + image.name" (click)="moveBoardImage(image.id, -1)">
                 <i class="fas fa-arrow-up" aria-hidden="true"></i>
               </button>
-              <button class="btn secondary move-board-image-down" type="button" [disabled]="$last" title="เลื่อนลง"
+              <button class="btn secondary move-board-image-down" type="button" [disabled]="!canEdit || $last" title="เลื่อนลง"
                 [attr.aria-label]="'เลื่อนลง ' + image.name" (click)="moveBoardImage(image.id, 1)">
                 <i class="fas fa-arrow-down" aria-hidden="true"></i>
               </button>
@@ -571,7 +594,7 @@
                 [attr.aria-label]="(boardImagePreview?.imageId === image.id ? 'ซ่อนรูป ' : 'ดูรูป ') + image.name" (click)="toggleBoardImagePreview(image)">
                 {{ boardImagePreview?.imageId === image.id ? 'ซ่อนรูป' : 'ดูรูป' }}
               </button>
-              <button class="btn secondary delete-board-image" type="button" [disabled]="isUploadingImage || deletingImageId !== null"
+              <button class="btn secondary delete-board-image" type="button" [disabled]="!canEdit || isUploadingImage || deletingImageId !== null"
                 [attr.aria-label]="'ลบรูป ' + image.name" (click)="deleteBoardImage(image)">
                 {{ deletingImageId === image.id ? 'กำลังลบ…' : 'ลบ' }}
               </button>
@@ -610,24 +633,29 @@
         <button type="button" [class.active]="fullscreenPanel === 'image'" [attr.aria-current]="fullscreenPanel === 'image' ? 'true' : null" (click)="selectFullscreenPanel('image')"><i class="fas fa-image" aria-hidden="true"></i> รูปแนบ</button>
         <div class="panel-autoplay-settings">
           <div class="panel-autoplay-title"><i class="fas fa-sync-alt" aria-hidden="true"></i> วนอัตโนมัติ</div>
-          <label>ตารางเครื่องจักร <span>วินาที</span><input type="number" min="1" max="3600" step="1" inputmode="numeric" aria-label="เวลาค้างที่ตารางเครื่องจักรเป็นวินาที" [(ngModel)]="boardDurationSeconds" /></label>
-          <label>งานรอและรายการติดตาม <span>วินาที</span><input type="number" min="1" max="3600" step="1" inputmode="numeric" aria-label="เวลาค้างที่งานรอและรายการติดตามเป็นวินาที" [(ngModel)]="tasksDurationSeconds" /></label>
-          @if (isLoadingImageList) {
-            <small role="status">กำลังโหลดรายการรูป…</small>
-          } @else if (imageListError) {
-            <small role="status">{{ imageListError }}</small>
-          } @else if (boardImages.length) {
-            <label class="image-duration-picker">
-              เลือกรูป
-              <select [ngModel]="imageDurationSettingId" (ngModelChange)="selectImageDurationSetting($event)">
-                @for (image of boardImages; track image.id) {
-                  <option [value]="image.id">{{ $index + 1 }}. {{ image.name }}</option>
-                }
-              </select>
-            </label>
-            <label>เวลาค้างของรูป <span>วินาที</span><input type="number" min="1" max="3600" step="1" inputmode="numeric" aria-label="เวลาค้างของรูปที่เลือกเป็นวินาที" [formControl]="imageDurationControl" /></label>
+          @if(canEdit){
+            <label>ตารางเครื่องจักร <span>วินาที</span><input type="number" min="1" max="3600" step="1" inputmode="numeric" aria-label="เวลาค้างที่ตารางเครื่องจักรเป็นวินาที" [(ngModel)]="boardDurationSeconds" /></label>
+            <label>งานรอและรายการติดตาม <span>วินาที</span><input type="number" min="1" max="3600" step="1" inputmode="numeric" aria-label="เวลาค้างที่งานรอและรายการติดตามเป็นวินาที" [(ngModel)]="tasksDurationSeconds" /></label>
+            @if (isLoadingImageList) {
+              <small role="status">กำลังโหลดรายการรูป…</small>
+            } @else if (imageListError) {
+              <small role="status">{{ imageListError }}</small>
+            } @else if (boardImages.length) {
+              <label class="image-duration-picker">
+                เลือกรูป
+                <select [ngModel]="imageDurationSettingId" (ngModelChange)="selectImageDurationSetting($event)">
+                  @for (image of boardImages; track image.id) {
+                    <option [value]="image.id">{{ $index + 1 }}. {{ image.name }}</option>
+                  }
+                </select>
+              </label>
+              <label>เวลาค้างของรูป <span>วินาที</span><input type="number" min="1" max="3600" step="1" inputmode="numeric" aria-label="เวลาค้างของรูปที่เลือกเป็นวินาที" [formControl]="imageDurationControl" /></label>
+            } @else {
+              <small>ยังไม่มีรูปแนบ</small>
+            }
           } @else {
-            <small>ยังไม่มีรูปแนบ</small>
+            <small>ใช้เวลาเริ่มต้น 10 วินาทีต่อแผง</small>
+            @if (isLoadingImageList) { <small role="status">กำลังโหลดรายการรูป…</small> }
           }
           <button type="button" class="panel-autoplay-start" [disabled]="!canStartAutoPlay" (click)="startAutoPlay($event)">
             <i class="fas fa-play" aria-hidden="true"></i> เริ่มวน
@@ -728,13 +756,13 @@
       <option value="รอตรวจ">รอตรวจ</option>
       <option value="NG">NG</option></select
     >} @else if(activeCell.field==='speed' ||
-    activeCell.field==='targetSpeed'){<input
+    activeCell.field==='targetSpeed' || activeCell.field==='dieShotAlarm'){<input
       type="number"
-      min="0"
-      step="any"
+      [min]="activeCell.field === 'dieShotAlarm' ? 1 : 0"
+      [step]="activeCell.field === 'dieShotAlarm' ? 1 : 'any'"
       name="cell"
       [(ngModel)]="cellDraft"
-      aria-label="ตัวเลข Speed"
+      [attr.aria-label]="fieldLabel(activeCell.field)"
     />} @else {<input
       type="text"
       name="cell"
@@ -752,7 +780,7 @@
   </form>
 </div>
 } @if(showMetrics){
-<div class="overlay" (click)="showMetrics = false">
+<div class="overlay" (click)="closeMetrics()">
   <div
     class="drawer compact"
     role="dialog"
@@ -769,7 +797,7 @@
         type="button"
         class="close"
         aria-label="ปิด"
-        (click)="showMetrics = false"
+        (click)="closeMetrics()"
       >
         ×
       </button>
@@ -843,7 +871,7 @@
         <button
           type="button"
           class="btn secondary"
-          (click)="showMetrics = false"
+          (click)="closeMetrics()"
         >
           ยกเลิก</button
         ><button type="submit" class="btn primary">บันทึกผล</button>

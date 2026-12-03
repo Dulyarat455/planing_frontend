@@ -6,6 +6,7 @@ import { SignUpComponent } from './sign-up/sign-up.component';
 import { MachineComponent } from './machine/machine.component';
 import { DieComponent } from './die/die.component';
 import { ConfirmDieComponent } from './confirm-die/confirm-die.component';
+import { reportAuthGuard } from './services/report-auth.guard';
 
 
 
@@ -21,6 +22,7 @@ export const routes: Routes = [
   {
     path: 'report',
     component: ReportComponent,
+    canActivate: [reportAuthGuard],
   },
   {
     path: 'signIn',

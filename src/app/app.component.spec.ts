@@ -81,6 +81,10 @@ describe('AppComponent layout', () => {
   });
 
   it('loads ReportComponent from /report', async () => {
+    TestBed.inject(PlanningAuthService).acceptLogin({
+      token: 'report-session', name: 'Reporter', empNo: 'REPORT1', role: 'User',
+      groupName: 'Lamination', sectionName: 'PD',
+    });
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
     await TestBed.inject(Router).navigateByUrl('/report');
@@ -88,6 +92,19 @@ describe('AppComponent layout', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('app-report')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('h1')?.textContent).toContain('Machine Change Report');
+  });
+
+  it('hides Report navigation and redirects a guest who opens /report directly', async () => {
+    const fixture = TestBed.createComponent(AppComponent);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.main-nav a[href="/report"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('app-sidebar a[href="/report"]')).toBeNull();
+
+    await TestBed.inject(Router).navigateByUrl('/report');
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(TestBed.inject(Router).url).toBe('/planning');
+    expect(fixture.nativeElement.querySelector('app-report')).toBeNull();
   });
 
   it('loads SignInComponent from /signIn', async () => {

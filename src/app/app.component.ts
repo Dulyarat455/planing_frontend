@@ -62,5 +62,8 @@ export class AppComponent {
   @HostListener('window:storage')
   refreshAuth(): void {
     this.auth.refresh();
+    if (!this.auth.getCurrentUser() && this.router.url.startsWith('/report')) {
+      void this.router.navigateByUrl('/planning');
+    }
   }
 }

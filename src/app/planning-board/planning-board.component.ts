@@ -6,6 +6,7 @@ import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { finalize, Subscription } from 'rxjs';
 import config from '../../config';
 import { MachineChangeLogService } from '../services/machine-change-log.service';
+import { PlanningAuthService } from '../services/planning-auth.service';
 
 type Status = 'running' | 'setup' | 'dmAdjust' | 'pdAdjust' | 'qcCheck' | 'dieCompleteShot' | 'noLoad';
 type TaskType = 'request' | 'newDie' | 'scrap' | 'complete';
@@ -14,13 +15,13 @@ type TaskField = 'date' | 'machine' | 'dieNo' | 'material' | 'partNo' | 'approve
 type TaskValues = Record<TaskField, string>;
 interface TaskColumn { key: TaskField; label: string; }
 interface TaskGroup { type: TaskType; title: string; subtitle: string; columns: TaskColumn[]; }
-type CellField = 'stamping' | 'speed' | 'targetSpeed' | 'qc' | 'standby1' | 'sorting1' | 'standby2' | 'sorting2' | 'balance' | 'status';
+type CellField = 'stamping' | 'speed' | 'targetSpeed' | 'qc' | 'standby1' | 'sorting1' | 'standby2' | 'sorting2' | 'balance' | 'dieShotAlarm' | 'status';
 type SortingField = 'sorting1' | 'sorting2';
 type SortingValue = 'Sort' | 'No Sort';
 interface Plan {
   machine: string; urgent: number | null; stamping: string; speed: number | null; targetSpeed: number | null;
   qc: string; standby1: string; sorting1: SortingValue; standby2: string; sorting2: SortingValue;
-  balance: string; status: Status; note: string;
+  balance: string; dieShotAlarm: number | null; status: Status; note: string;
 }
 interface Task { id: number; type: TaskType; values: TaskValues; }
 interface BoardImage { id: string; name: string; }
@@ -64,7 +65,7 @@ const rows: [string, string, number | null, number | null, string, string, strin
 ];
 const boardMachineIds = new Set(rows.map(([machine]) => machine));
 const initialPlans: Plan[] = rows.map(([machine,stamping,speed,targetSpeed,qc,standby1,standby2,balance,status]) =>
-  ({machine,urgent:null,stamping,speed,targetSpeed,qc,standby1,sorting1: standby1 ? 'No Sort' : 'Sort',standby2,sorting2: standby2 ? 'No Sort' : 'Sort',balance,status,note:''}));
+  ({machine,urgent:null,stamping,speed,targetSpeed,qc,standby1,sorting1: standby1 ? 'No Sort' : 'Sort',standby2,sorting2: standby2 ? 'No Sort' : 'Sort',balance,dieShotAlarm:null,status,note:''}));
 const initialTasks: Task[] = [
   {id:1,type:'request',values:{...blankTaskValues(),date:'24/11',machine:'A12',dieNo:'1923-754 / 2617-745',material:'Sx 150'}},
   {id:2,type:'newDie',values:{...blankTaskValues(),dieNo:'1940-9005',partNo:'1940-9004',approve:'Wait',waitSale:'Wait'}},
@@ -90,6 +91,7 @@ export class PlanningBoardComponent implements OnDestroy {
   cellDraft = '';
   cellPosition = {top:'0px',left:'0px'};
   showMetrics = false; notice = '';
+  private metricsBeforeEdit: typeof this.metrics | null = null;
   isBoardFullscreen = false;
   fullscreenPanel: FullscreenPanel = 'board';
   showFullscreenMenu = false;
@@ -126,6 +128,7 @@ export class PlanningBoardComponent implements OnDestroy {
   ];
   constructor(
     private readonly changeLog: MachineChangeLogService,
+    private readonly auth: PlanningAuthService,
     private readonly http: HttpClient,
     private readonly destroyRef: DestroyRef,
   ) {
@@ -133,6 +136,19 @@ export class PlanningBoardComponent implements OnDestroy {
     this.refreshUrgencyIndex();
     this.imageDurationControl.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(duration => {
       if (this.imageDurationSettingId) this.imageDurations.set(this.imageDurationSettingId, duration);
+    });
+    this.auth.isAuthorized$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(authorized => {
+      if (authorized) this.imageDurationControl.enable({ emitEvent: false });
+      else {
+        this.imageDurationControl.disable({ emitEvent: false });
+        this.boardDurationSeconds = defaultPanelDurationSeconds;
+        this.tasksDurationSeconds = defaultPanelDurationSeconds;
+        this.imageDurations.clear();
+        this.imageDurationControl.setValue(defaultPanelDurationSeconds, { emitEvent: false });
+        this.activeCell = null;
+        this.editingTask = null;
+        this.closeMetrics();
+      }
     });
   }
 
@@ -148,6 +164,7 @@ export class PlanningBoardComponent implements OnDestroy {
       (this.statusFilter === 'all' || p.status === this.statusFilter) &&
       (!q || [p.machine,p.stamping,p.standby1,p.standby2,p.note].some(v => v.toLowerCase().includes(q))));
   }
+  get canEdit(): boolean { return !!this.auth.getCurrentUser(); }
   private refreshUrgencyIndex():void {
     this.urgencyOptions=Array.from({length:this.plans.length},(_,index)=>index+1);
   }
@@ -159,9 +176,10 @@ export class PlanningBoardComponent implements OnDestroy {
   columnsFor(type:TaskType):TaskColumn[] { return this.taskGroups.find(group=>group.type===type)?.columns ?? []; }
   statusLabel(status:Status):string { return statusOptions.find(option=>option.value===status)?.label ?? status; }
   fieldLabel(field:CellField):string {
-    return {stamping:'Stamping',speed:'Speed (SPM)',targetSpeed:'Target speed (SPM)',qc:'QC',standby1:'Stand By 1',sorting1:'Sort 1',standby2:'Stand By 2',sorting2:'Sort 2',balance:'Balance',status:'Status'}[field];
+    return {stamping:'Stamping',speed:'Speed (SPM)',targetSpeed:'Target speed (SPM)',qc:'QC',standby1:'Stand By 1',sorting1:'Sort 1',standby2:'Stand By 2',sorting2:'Sort 2',balance:'Balance',dieShotAlarm:'Die Shot Alarm',status:'Status'}[field];
   }
   setUrgency(plan:Plan, value:string):void {
+    if (!this.canEdit) return;
     const target=value==='' ? null : Number(value);
     if(target!==null && (!Number.isInteger(target) || target<1 || target>this.plans.length))return;
     const previous=plan.urgent;
@@ -179,6 +197,7 @@ export class PlanningBoardComponent implements OnDestroy {
     this.changeLog.recordChange(plan.machine,'Urgent',previous===null?'—':String(previous),target===null?'—':String(target));
   }
   setSorting(plan:Plan, field:SortingField, value:string):void {
+    if (!this.canEdit) return;
     if(value!=='Sort' && value!=='No Sort')return;
     if(plan[field]===value)return;
     const previous=plan[field];
@@ -187,6 +206,7 @@ export class PlanningBoardComponent implements OnDestroy {
     this.changeLog.recordChange(plan.machine,this.fieldLabel(field),previous,value);
   }
   openCell(event:MouseEvent, plan:Plan, field:CellField):void {
+    if (!this.canEdit) return;
     event.stopPropagation();
     if(this.activeCell?.machine===plan.machine && this.activeCell.field===field){this.activeCell=null;return;}
     const rect=(event.currentTarget as HTMLElement).getBoundingClientRect();
@@ -197,6 +217,7 @@ export class PlanningBoardComponent implements OnDestroy {
     this.activeCell={machine:plan.machine,field};
   }
   saveCell():void {
+    if (!this.canEdit) return;
     if(!this.activeCell)return;
     const plan=this.plans.find(p=>p.machine===this.activeCell?.machine);
     if(!plan)return;
@@ -207,6 +228,11 @@ export class PlanningBoardComponent implements OnDestroy {
       const value=raw===''?null:Number(raw);
       if(value!==null && (!Number.isFinite(value) || value<0)){this.toast('กรุณาระบุตัวเลขที่ถูกต้อง');return;}
       plan[field]=value;
+    } else if(field==='dieShotAlarm'){
+      const raw=this.cellDraft.trim();
+      const value=raw===''?null:Number(raw);
+      if(value!==null && (!Number.isSafeInteger(value) || value<=0)){this.toast('กรุณาระบุจำนวน Shot เป็นจำนวนเต็มมากกว่า 0');return;}
+      plan.dieShotAlarm=value;
     } else if(field==='sorting1' || field==='sorting2'){
       if(this.cellDraft!=='Sort' && this.cellDraft!=='No Sort')return;
       plan[field]=this.cellDraft;
@@ -280,19 +306,23 @@ export class PlanningBoardComponent implements OnDestroy {
   }
 
   moveBoardImage(imageId: string, offset: -1 | 1): void {
+    if (!this.canEdit) return;
     const from = this.boardImages.findIndex(image => image.id === imageId);
     const to = from + offset;
     if (from < 0 || to < 0 || to >= this.boardImages.length) return;
 
     const images = [...this.boardImages];
+    const previousOrder = images.map(image => image.name).join(' → ');
     const [image] = images.splice(from, 1);
     images.splice(to, 0, image);
     this.boardImages = images;
     this.boardImageOrder = images.map(item => item.id);
     this.lastMovedBoardImageId = imageId;
+    this.changeLog.recordChange('—', 'Fullscreen image order', previousOrder, images.map(item => item.name).join(' → '));
   }
 
   openImageManager(dialog: HTMLDialogElement): void {
+    if (!this.canEdit) return;
     this.imageManagerMessage = '';
     this.lastMovedBoardImageId = null;
     dialog.showModal();
@@ -350,6 +380,7 @@ export class PlanningBoardComponent implements OnDestroy {
     ).subscribe({
       next: () => {
         this.imageManagerMessage = 'เพิ่มรูปแล้ว';
+        this.changeLog.recordChange('—', 'Fullscreen image', '—', file.name);
         this.loadBoardImages();
       },
       error: (error: HttpErrorResponse) => {
@@ -373,6 +404,7 @@ export class PlanningBoardComponent implements OnDestroy {
     ).subscribe({
       next: () => {
         this.imageManagerMessage = 'ลบรูปแล้ว';
+        this.changeLog.recordChange('—', 'Fullscreen image', image.name, '—');
         if (this.boardImagePreview?.imageId === image.id) this.closeBoardImagePreview();
         this.imageDurations.delete(image.id);
         this.boardImages = this.boardImages.filter(item => item.id !== image.id);
@@ -436,7 +468,7 @@ export class PlanningBoardComponent implements OnDestroy {
   }
 
   private getImageChangeToken(): string | null {
-    const token = localStorage.getItem('planning_token');
+    const token = this.canEdit ? localStorage.getItem('planning_token') : null;
     this.imageManagerMessage = token ? '' : 'กรุณาเข้าสู่ระบบก่อนเพิ่มหรือลบรูป';
     return token;
   }
@@ -572,10 +604,11 @@ export class PlanningBoardComponent implements OnDestroy {
     if (document.fullscreenElement) void document.exitFullscreen();
   }
   openTask(type:TaskType, task?:Task):void {
+    if (!this.canEdit) return;
     this.editingTask = task ? structuredClone(task) : {id:0,type,values:blankTaskValues()};
   }
   saveTask():void {
-    if (!this.editingTask) return;
+    if (!this.canEdit || !this.editingTask) return;
     const values = blankTaskValues();
     for (const key of Object.keys(values) as TaskField[]) values[key]=this.editingTask.values[key].trim();
     if (!this.columnsFor(this.editingTask.type).some(column=>values[column.key])) {
@@ -584,16 +617,56 @@ export class PlanningBoardComponent implements OnDestroy {
     }
     values.machine=values.machine.toUpperCase();
     const task = {...this.editingTask,values};
+    const previousTask = task.id ? this.tasks.find(item=>item.id===task.id) : undefined;
     if (task.id) { const i=this.tasks.findIndex(t=>t.id===task.id); if(i>=0)this.tasks[i]=task; }
     else { task.id=Math.max(0,...this.tasks.map(t=>t.id))+1; this.tasks.push(task); }
-    this.editingTask=null; this.persist(); this.toast('บันทึกรายการแล้ว');
+    this.editingTask=null; this.persist();
+    this.changeLog.recordChange(task.values.machine || previousTask?.values.machine || '—', 'Board task', previousTask ? this.describeTask(previousTask) : '—', this.describeTask(task));
+    this.toast('บันทึกรายการแล้ว');
   }
   removeTask():void {
-    if (!this.editingTask?.id || !window.confirm('ลบรายการนี้?')) return;
-    this.tasks=this.tasks.filter(t=>t.id!==this.editingTask?.id); this.editingTask=null; this.persist(); this.toast('ลบรายการแล้ว');
+    if (!this.canEdit || !this.editingTask?.id || !window.confirm('ลบรายการนี้?')) return;
+    const task = this.tasks.find(item=>item.id===this.editingTask?.id);
+    this.tasks=this.tasks.filter(t=>t.id!==this.editingTask?.id); this.editingTask=null; this.persist();
+    if (task) this.changeLog.recordChange(task.values.machine || '—', 'Board task', this.describeTask(task), '—');
+    this.toast('ลบรายการแล้ว');
   }
-  saveMetrics():void { this.showMetrics=false; this.persist(); this.toast('บันทึกผลการผลิตแล้ว'); }
-  private persist():void { localStorage.setItem('lamination-planning-mock-v1',JSON.stringify({plans:[...this.plans,...this.archivedPlans],tasks:this.tasks,metrics:this.metrics})); }
+  private describeTask(task:Task):string {
+    const title=this.taskGroups.find(group=>group.type===task.type)?.title ?? task.type;
+    const details=this.columnsFor(task.type).filter(column=>task.values[column.key]).map(column=>`${column.label}: ${task.values[column.key]}`);
+    return [title,...details].join(' | ');
+  }
+  openMetrics():void {
+    if (!this.canEdit) return;
+    this.metricsBeforeEdit={...this.metrics};
+    this.showMetrics=true;
+  }
+  closeMetrics():void {
+    if (this.metricsBeforeEdit) this.metrics={...this.metricsBeforeEdit};
+    this.metricsBeforeEdit=null;
+    this.showMetrics=false;
+  }
+  saveMetrics():void {
+    if (!this.canEdit) return;
+    const previous=this.metricsBeforeEdit;
+    this.metricsBeforeEdit=null;
+    this.showMetrics=false;
+    this.persist();
+    if (previous) {
+      const labels: Record<keyof typeof this.metrics,string>={
+        targetShot:'Target Shot',outputShot:'Output Shot',efficiency:'Efficiency',
+        targetStator:'Target Stator',actualStator:'Actual Stator',targetRotor:'Target Rotor',actualRotor:'Actual Rotor',
+      };
+      for (const key of Object.keys(labels) as (keyof typeof this.metrics)[]) {
+        this.changeLog.recordChange('—',labels[key],String(previous[key]),String(this.metrics[key]));
+      }
+    }
+    this.toast('บันทึกผลการผลิตแล้ว');
+  }
+  private persist():void {
+    if (!this.canEdit) return;
+    localStorage.setItem('lamination-planning-mock-v1',JSON.stringify({plans:[...this.plans,...this.archivedPlans],tasks:this.tasks,metrics:this.metrics}));
+  }
   private restore():void {
     try {
       const raw=localStorage.getItem('lamination-planning-mock-v1'); if(!raw)return;
@@ -604,7 +677,9 @@ export class PlanningBoardComponent implements OnDestroy {
         if(savedPlans.length)this.plans=savedPlans.map((plan:Plan):Plan=>{
           const urgent=Number.isInteger(plan.urgent) && plan.urgent!==null && plan.urgent>0 && plan.urgent<=savedPlans.length
             ? plan.urgent : null;
-          return {...plan,urgent,status:this.restoreStatus(plan.status),sorting1:this.restoreSorting(plan.sorting1),sorting2:this.restoreSorting(plan.sorting2)};
+          const dieShotAlarm=typeof plan.dieShotAlarm==='number' && Number.isSafeInteger(plan.dieShotAlarm) && plan.dieShotAlarm>0
+            ? plan.dieShotAlarm : null;
+          return {...plan,urgent,dieShotAlarm,status:this.restoreStatus(plan.status),sorting1:this.restoreSorting(plan.sorting1),sorting2:this.restoreSorting(plan.sorting2)};
         });
         const latestOwnerByRank=new Map<number,string>();
         for(const change of this.changeLog.getRecords()){

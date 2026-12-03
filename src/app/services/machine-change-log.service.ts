@@ -1,7 +1,8 @@
 import { Injectable } from '@angular/core';
+import { PlanningAuthService } from './planning-auth.service';
 
-export type OperatorSection = 'PD' | 'QC' | 'PC';
-export type OperatorGroup = 'General' | 'Lamination' | 'Stator';
+export type OperatorSection = string;
+export type OperatorGroup = string;
 
 export interface OperatorProfile {
   name: string;
@@ -39,6 +40,8 @@ export class MachineChangeLogService {
   private profile = this.loadProfile();
   private records = this.loadRecords();
 
+  constructor(private readonly auth: PlanningAuthService) {}
+
   getProfile(): OperatorProfile {
     return { ...this.profile };
   }
@@ -59,6 +62,7 @@ export class MachineChangeLogService {
 
   recordChange(machine: string, field: string, previousValue: string, nextValue: string): void {
     if (previousValue === nextValue) return;
+    const user = this.auth.getCurrentUser();
     const record: MachineChangeRecord = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
       machine,
@@ -66,10 +70,10 @@ export class MachineChangeLogService {
       previousValue,
       nextValue,
       timestamp: new Date().toISOString(),
-      name: this.profile.name || 'ยังไม่ระบุ',
-      empNo: this.profile.empNo || '—',
-      section: this.profile.section,
-      group: this.profile.group,
+      name: user?.name || this.profile.name || 'ยังไม่ระบุ',
+      empNo: user?.empNo || this.profile.empNo || '—',
+      section: user?.section || this.profile.section,
+      group: user?.group || this.profile.group,
       demo: false,
     };
     this.records = [record, ...this.records];
