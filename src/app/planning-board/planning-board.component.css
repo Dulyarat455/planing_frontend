@@ -66,7 +66,7 @@ h1{font-weight:700;letter-spacing:-.025em;color:#1c3947}
 .whiteboard-table{border-color:#d1dbd8;border-radius:8px}
 .whiteboard-table thead th{background:#e7efed;color:#355765;font-size:12px;letter-spacing:.04em;padding:13px 10px}
 .whiteboard-table th,.whiteboard-table td{border-color:#d9e2df}
-.whiteboard-table tbody td{height:56px}
+.whiteboard-table tbody td{height:64px}
 .whiteboard-table tbody tr:nth-child(even){background:#fbfcfa}
 .whiteboard-table tbody tr:hover{background:#f2f8f5}
 .whiteboard-table .machine-head{background:#edf3f0}
@@ -97,7 +97,7 @@ h1{font-weight:700;letter-spacing:-.025em;color:#1c3947}
 .board.board-expanded{position:fixed;inset:0;z-index:1200;width:100vw;height:100vh;height:100dvh;border-radius:0;box-shadow:none;display:flex;flex-direction:column;background:#fffefa}
 @media(max-width:800px){.board .panel-head{align-items:flex-start;gap:10px}.board-actions{justify-content:flex-end}}
 
-/* Production screen: reserve exactly eighteen visible machine rows. */
+/* Production screen: fill the viewport with fourteen machine rows. */
 .board-expanded .board-rail{flex:none;height:20px}
 .board-expanded .panel-head{flex:none;min-height:64px;padding:7px 18px;align-items:center}
 .board-expanded .panel-head h2{font-size:clamp(18px,2.3vh,24px);margin:2px 0}
@@ -105,18 +105,18 @@ h1{font-weight:700;letter-spacing:-.025em;color:#1c3947}
 .board-expanded .table-wrap{flex:1;min-height:0;overflow-x:auto;overflow-y:hidden;padding:0 6px 4px}
 .board-expanded .whiteboard-table{height:100%;width:100%;table-layout:fixed;min-width:1280px}
 .board-expanded .whiteboard-table thead th{height:38px;padding:3px 7px;font-size:clamp(10px,1.3vh,14px)}
-.board-expanded .whiteboard-table tbody tr{height:calc((100dvh - 130px)/18)}
+.board-expanded .whiteboard-table tbody tr{height:calc((100dvh - 130px)/14)}
 .board-expanded .whiteboard-table tbody td{height:auto;padding:0 3px}
 .board-expanded .whiteboard-table .machine-head{padding:1px 5px}
-.board-expanded .board-cell{min-height:0;height:100%;font-size:clamp(12px,1.55vh,18px);padding:1px 6px;overflow:hidden;text-overflow:ellipsis}
-.board-expanded .sorting-select{height:min(34px,100%);font-size:clamp(12px,1.55vh,18px)}
-.board-expanded .urgent-select{height:min(34px,100%);font-size:clamp(13px,1.65vh,19px)}
-.board-expanded .speed-button{height:auto;min-height:0;font-size:clamp(13px,1.65vh,19px);line-height:1.15}
+.board-expanded .board-cell{min-height:0;height:100%;font-size:clamp(13px,1.8vh,20px);padding:1px 6px;overflow:hidden;text-overflow:ellipsis}
+.board-expanded .sorting-select{height:min(38px,100%);font-size:clamp(13px,1.8vh,20px)}
+.board-expanded .urgent-select{height:min(38px,100%);font-size:clamp(14px,1.9vh,21px)}
+.board-expanded .speed-button{height:auto;min-height:0;font-size:clamp(14px,1.9vh,21px);line-height:1.15}
 .board-expanded .speed-target{height:auto;font-size:clamp(10px,1.2vh,14px);line-height:1.1}
-.board-expanded .machine-tag{height:clamp(24px,3.5vh,37px);min-width:clamp(42px,5.5vw,56px);font-size:clamp(14px,1.8vh,21px)}
+.board-expanded .machine-tag{height:clamp(28px,4vh,44px);min-width:clamp(46px,5.5vw,60px);font-size:clamp(15px,2vh,22px)}
 .board-expanded .magnet{top:calc(50% - 5px)}
-.board-expanded .whiteboard-table .qc{font-size:clamp(12px,1.55vh,18px)}
-.board-expanded .whiteboard-table .status{font-size:clamp(10px,1.3vh,14px);padding:3px 5px}
+.board-expanded .whiteboard-table .qc{font-size:clamp(13px,1.8vh,20px)}
+.board-expanded .whiteboard-table .status{font-size:clamp(11px,1.5vh,16px);padding:3px 5px}
 .board-expanded thead th:nth-child(1){width:9.5%}
 .board-expanded thead th:nth-child(2){width:10.5%}
 .board-expanded thead th:nth-child(3){width:6%}
@@ -128,14 +128,11 @@ h1{font-weight:700;letter-spacing:-.025em;color:#1c3947}
 .board-expanded thead th:nth-child(9){width:15%}
 .board-expanded thead th:nth-child(10){width:6%}
 .board-expanded thead th:nth-child(11){width:6%}
-@media(max-height:680px){.board-expanded .board-rail{height:14px}.board-expanded .panel-head{min-height:48px}.board-expanded .whiteboard-table thead th{height:30px}.board-expanded .whiteboard-table tbody tr{height:calc((100dvh - 96px)/18)}}
-.board-expanded .placeholder-row{background:#f4f7f5}
-.board-expanded .placeholder-row td{color:#8ca19d;font-size:clamp(11px,1.3vh,14px);font-weight:600;letter-spacing:.02em}
-.board-expanded .placeholder-row .machine-head{background:#edf2ef}
+@media(max-height:680px){.board-expanded .board-rail{height:14px}.board-expanded .panel-head{min-height:48px}.board-expanded .whiteboard-table thead th{height:30px}.board-expanded .whiteboard-table tbody tr{height:calc((100dvh - 96px)/14)}}
 
 /* Frame press silhouette beside running machines in fullscreen mode. */
 .machine-display{display:inline-flex;align-items:center;gap:2px}
-.press-machine{display:block;flex:none;width:clamp(34px,5.4vh,46px);height:auto;aspect-ratio:4/3;overflow:visible;filter:drop-shadow(0 1px 1px #25495a3b)}
+.press-machine{display:block;flex:none;width:clamp(38px,6vh,54px);height:auto;aspect-ratio:4/3;overflow:visible;filter:drop-shadow(0 1px 1px #25495a3b)}
 .press-moving{animation:press-stroke 1.85s ease-in-out infinite}
 .press-flywheel{transform-origin:63px 12px;animation:press-wheel 1.85s linear infinite}
 .press-sheet{transform-box:fill-box;transform-origin:center bottom;animation:press-sheet-squash 1.85s ease-in-out infinite}

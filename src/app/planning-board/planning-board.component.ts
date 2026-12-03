@@ -60,10 +60,9 @@ const rows: [string, string, number | null, number | null, string, string, strin
   ['B13','1917-773 + 51824-33-11',460,400,'OK','1917-773 + 2617-760','1917-773 + 51824-33-11','','running'],
   ['C9','',null,null,'','','','','noLoad'],
   ['C10','2623-738',600,550,'OK','2623-738','','','running'],
-  ['C11','2623-745',400,400,'OK','1917-744','2608-717','0.04','running'],
-  ['C12','2617-745',400,350,'OK','2617-707','2617-743','0.08','running'],
-  ['C13','1917-784',400,400,'OK','1917-784','','','running']
+  ['C11','2623-745',400,400,'OK','1917-744','2608-717','0.04','running']
 ];
+const boardMachineIds = new Set(rows.map(([machine]) => machine));
 const initialPlans: Plan[] = rows.map(([machine,stamping,speed,targetSpeed,qc,standby1,standby2,balance,status]) =>
   ({machine,urgent:null,stamping,speed,targetSpeed,qc,standby1,sorting1: standby1 ? 'No Sort' : 'Sort',standby2,sorting2: standby2 ? 'No Sort' : 'Sort',balance,status,note:''}));
 const initialTasks: Task[] = [
@@ -81,6 +80,7 @@ const initialTasks: Task[] = [
 })
 export class PlanningBoardComponent implements OnDestroy {
   plans = structuredClone(initialPlans);
+  private archivedPlans: Plan[] = [];
   readonly statusOptions = statusOptions;
   urgencyOptions: number[] = [];
   tasks = structuredClone(initialTasks);
@@ -118,7 +118,6 @@ export class PlanningBoardComponent implements OnDestroy {
   private imageRequest?: Subscription;
   private autoPlayTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly stopAutoPlayOnInteraction = ():void => this.stopAutoPlay();
-  placeholderSlots: number[] = [];
   taskGroups: TaskGroup[] = [
     {type:'request',title:'ENG REQUEST TRY DIE',subtitle:'คำขอทดลองแม่พิมพ์',columns:[{key:'date',label:'DATE'},{key:'machine',label:'M/C'},{key:'dieNo',label:'DIE NO.'},{key:'material',label:"MAT'L"}]},
     {type:'newDie',title:'NEW DIE WAIT IPP',subtitle:'แม่พิมพ์ใหม่รออนุมัติ',columns:[{key:'dieNo',label:'DIE NO.'},{key:'partNo',label:'PART NO.'},{key:'approve',label:'APPROVE'},{key:'waitSale',label:'WAIT SALE'}]},
@@ -557,7 +556,6 @@ export class PlanningBoardComponent implements OnDestroy {
     this.group='all';
     this.statusFilter='all';
     this.isBoardFullscreen=true;
-    this.placeholderSlots=Array.from({length:Math.max(0,18-this.plans.length)},(_,i)=>i+1);
     // CSS presentation mode remains available if the browser blocks the Fullscreen API.
     if (document.documentElement.requestFullscreen) {
       void document.documentElement.requestFullscreen().catch(() => {});
@@ -570,7 +568,6 @@ export class PlanningBoardComponent implements OnDestroy {
     this.isBoardFullscreen=false;
     this.fullscreenPanel='board';
     this.showFullscreenMenu=false;
-    this.placeholderSlots=[];
     this.activeCell=null;
     if (document.fullscreenElement) void document.exitFullscreen();
   }
@@ -596,14 +593,16 @@ export class PlanningBoardComponent implements OnDestroy {
     this.tasks=this.tasks.filter(t=>t.id!==this.editingTask?.id); this.editingTask=null; this.persist(); this.toast('ลบรายการแล้ว');
   }
   saveMetrics():void { this.showMetrics=false; this.persist(); this.toast('บันทึกผลการผลิตแล้ว'); }
-  private persist():void { localStorage.setItem('lamination-planning-mock-v1',JSON.stringify({plans:this.plans,tasks:this.tasks,metrics:this.metrics})); }
+  private persist():void { localStorage.setItem('lamination-planning-mock-v1',JSON.stringify({plans:[...this.plans,...this.archivedPlans],tasks:this.tasks,metrics:this.metrics})); }
   private restore():void {
     try {
       const raw=localStorage.getItem('lamination-planning-mock-v1'); if(!raw)return;
       const data=JSON.parse(raw);
       if(Array.isArray(data.plans)){
-        this.plans=data.plans.map((plan:Plan):Plan=>{
-          const urgent=Number.isInteger(plan.urgent) && plan.urgent!==null && plan.urgent>0 && plan.urgent<=data.plans.length
+        this.archivedPlans=data.plans.filter((plan:Plan) => !boardMachineIds.has(plan.machine));
+        const savedPlans = data.plans.filter((plan:Plan) => boardMachineIds.has(plan.machine));
+        if(savedPlans.length)this.plans=savedPlans.map((plan:Plan):Plan=>{
+          const urgent=Number.isInteger(plan.urgent) && plan.urgent!==null && plan.urgent>0 && plan.urgent<=savedPlans.length
             ? plan.urgent : null;
           return {...plan,urgent,status:this.restoreStatus(plan.status),sorting1:this.restoreSorting(plan.sorting1),sorting2:this.restoreSorting(plan.sorting2)};
         });

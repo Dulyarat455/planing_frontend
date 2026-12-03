@@ -90,6 +90,22 @@ describe('PlanningBoardComponent change history', () => {
     ]);
   });
 
+  it('shows fourteen machines while preserving saved C12 and C13 data', fakeAsync(() => {
+    const machineIds = ['A6','A7','A8','A9','A10','A11','A12','B10','B11','B12','B13','C9','C10','C11','C12','C13'];
+    localStorage.setItem('lamination-planning-mock-v1', JSON.stringify({
+      plans: machineIds.map(machine => ({ machine, stamping: machine === 'C12' ? 'saved C12 work' : '' })),
+    }));
+
+    const board = TestBed.createComponent(PlanningBoardComponent).componentInstance;
+    expect(board.plans.map(plan => plan.machine)).toEqual(machineIds.slice(0, 14));
+
+    board.saveMetrics();
+    const saved = JSON.parse(localStorage.getItem('lamination-planning-mock-v1') || '{}');
+    expect(saved.plans).toHaveSize(16);
+    expect(saved.plans.find((plan: { machine: string }) => plan.machine === 'C12').stamping).toBe('saved C12 work');
+    tick(3200);
+  }));
+
   it('moves an urgent number to the latest selected machine without swapping another number', () => {
     const fixture = TestBed.createComponent(PlanningBoardComponent);
     const board = fixture.componentInstance;
