@@ -162,6 +162,13 @@
           @if (isBoardFullscreen && fullscreenPanel === 'board') {
             <ng-container [ngTemplateOutlet]="fullscreenPanelMenu" [ngTemplateOutletContext]="{ menuId: 'board-panel-menu' }" />
           }
+          <button type="button" class="extra-standby-button" [class.is-open]="showExtraStandby"
+            [attr.aria-expanded]="showExtraStandby" aria-controls="machine-planning-table"
+            [attr.aria-label]="showExtraStandby ? 'ซ่อน STAND BY 3 และ 4' : 'แสดง STAND BY 3 และ 4'"
+            (click)="showExtraStandby = !showExtraStandby">
+            <i class="fas fa-layer-group" aria-hidden="true"></i><span>STAND BY 3–4</span>
+            <i class="fas" [class.fa-chevron-left]="showExtraStandby" [class.fa-chevron-right]="!showExtraStandby" aria-hidden="true"></i>
+          </button>
           <span class="count">{{ visiblePlans.length }} เครื่อง</span
           ><button
             type="button"
@@ -211,13 +218,14 @@
         </select>
       </div>
       <div class="table-wrap">
-        <table class="whiteboard-table">
+        <table id="machine-planning-table" class="whiteboard-table" [class.show-extra-standby]="showExtraStandby">
           <thead>
             <tr>
               <th>M/C NO.</th>
               <th>STATUS</th>
               <th>URGENT</th>
               <th>STAMPING</th>
+              <th>DIE SHOT ALARM</th>
               <th>SPEED <small>SPM</small></th>
               <th>QC</th>
               <th>STAND BY 1</th>
@@ -225,7 +233,11 @@
               <th>STAND BY 2</th>
               <th>SORT 2</th>
               <th>BAL. M/C</th>
-              <th>DIE SHOT <small>ALARM</small></th>
+              @if (showExtraStandby) {
+                <th class="extra-standby"><span>STAND BY 3</span></th>
+                <th class="extra-standby"><span>STAND BY 4</span></th>
+              }
+              <th class="delete-column">ลบ</th>
             </tr>
           </thead>
           <tbody>
@@ -235,12 +247,20 @@
                 <span class="machine-display"
                   ><span
                     class="machine-tag"
-                    [class.is-idle]="plan.status === 'noLoad'"
+                    [class.is-idle]="plan.status === 'noLoad' || plan.status === 'mcService' || plan.status === 'mm'"
                     ><span
                       class="magnet"
                       [class.stopped]="plan.status !== 'running'"
                     ></span
-                    >{{ plan.machine }}</span
+                    ><select class="machine-select" [value]="plan.machine"
+                      (change)="setMachine(plan, $any($event.target).value)"
+                      [disabled]="!canEdit"
+                      [attr.aria-label]="'เลือก M/C เครื่อง ' + plan.machine">
+                      @for(machine of machineOptions; track machine){
+                      <option [value]="machine" [selected]="machine === plan.machine"
+                        [disabled]="machineInUse(machine, plan)">{{ machine }}</option>
+                      }
+                    </select></span
                   >@if(isBoardFullscreen && plan.status==='running'){
                   <svg
                     class="press-machine"
@@ -369,13 +389,17 @@
                   </svg>
                   } @if(plan.status!=='running'){<span
                     class="machine-state-icon"
+                    [class.is-detailed]="plan.status === 'qcSetup' || plan.status === 'mcService' || plan.status === 'mm'"
                     aria-hidden="true"
                     ><i
                       class="fas"
                       [class.fa-hourglass-half]="plan.status === 'setup'"
-                      [class.fa-exclamation-triangle]="plan.status === 'dmAdjust' || plan.status === 'pdAdjust' || plan.status === 'qcCheck'"
+                      [class.fa-exclamation-triangle]="plan.status === 'dmAdjust' || plan.status === 'pdAdjust'"
+                      [class.fa-clipboard-list]="plan.status === 'qcSetup'"
                       [class.fa-check-circle]="plan.status === 'dieCompleteShot'"
                       [class.fa-pause-circle]="plan.status === 'noLoad'"
+                      [class.fa-cogs]="plan.status === 'mcService'"
+                      [class.fa-tools]="plan.status === 'mm'"
                     ></i></span
                   >}</span
                 >
@@ -408,20 +432,41 @@
                 </select>
               </td>
               <td>
-                <button
-                  type="button"
-                  class="board-cell marker-blue"
-                  (click)="openCell($event, plan, 'stamping')"
+                <div class="job-picker">
+                <select
+                  class="sorting-select job-select"
+                  [class.is-empty]="!plan.stamping"
+                  (change)="setJob(plan, 'stamping', $any($event.target).value)"
                   [disabled]="!canEdit"
-                  [attr.aria-label]="'แก้ไข Stamping เครื่อง ' + plan.machine"
+                  [attr.aria-label]="'Stamping เครื่อง ' + plan.machine"
+                  [title]="plan.stamping"
                 >
-                  {{ plan.stamping || "＋ เขียนงาน" }}
-                </button>
+                  <option value="" [selected]="!plan.stamping">-</option>
+                  @for(job of jobOptions; track job){<option [value]="job" [selected]="job === plan.stamping">{{ job }}</option>}
+                </select>
+                <span class="job-value" [class.is-empty]="!plan.stamping" aria-hidden="true"><span>{{ plan.stamping || "-" }}</span></span>
+                </div>
+              </td>
+              <td>
+                <select
+                  class="sorting-select die-comp-select"
+                  [class.is-over]="plan.dieComp === 'Over'"
+                  [class.is-alarm]="plan.dieComp === 'Alarm'"
+                  [value]="plan.dieComp"
+                  (change)="setDieComp(plan, $any($event.target).value)"
+                  [disabled]="!canEdit"
+                  [attr.aria-label]="'Die Shot Alarm เครื่อง ' + plan.machine"
+                >
+                  <option value="">-</option>
+                  <option value="Over">Over</option>
+                  <option value="Alarm">Alarm</option>
+                </select>
               </td>
               <td class="speed-column">
                 <button
                   type="button"
                   class="board-cell speed-button marker-blue"
+                  [class.is-below-target]="plan.speed !== null && plan.targetSpeed !== null && plan.speed < plan.targetSpeed"
                   (click)="openCell($event, plan, 'speed')"
                   [disabled]="!canEdit"
                   [attr.aria-label]="'แก้ไข Speed เครื่อง ' + plan.machine"
@@ -442,10 +487,11 @@
               <td>
                 <button
                   type="button"
-                  class="board-cell"
+                  class="board-cell qc-cell"
                   (click)="openCell($event, plan, 'qc')"
                   [disabled]="!canEdit"
                   [attr.aria-label]="'แก้ไข QC เครื่อง ' + plan.machine"
+                  [title]="plan.qc"
                 >
                   <span class="qc" [class.wait]="plan.qc && plan.qc !== 'OK'">{{
                     plan.qc || "＋"
@@ -453,19 +499,24 @@
                 </button>
               </td>
               <td>
-                <button
-                  type="button"
-                  class="board-cell marker-blue"
-                  (click)="openCell($event, plan, 'standby1')"
+                <div class="job-picker">
+                <select
+                  class="sorting-select job-select"
+                  [class.is-empty]="!plan.standby1"
+                  (change)="setJob(plan, 'standby1', $any($event.target).value)"
                   [disabled]="!canEdit"
-                  [attr.aria-label]="'แก้ไข Stand By 1 เครื่อง ' + plan.machine"
+                  [attr.aria-label]="'Stand By 1 เครื่อง ' + plan.machine"
+                  [title]="plan.standby1"
                 >
-                  {{ plan.standby1 || "＋ เขียนงาน" }}
-                </button>
+                  <option value="" [selected]="!plan.standby1">-</option>
+                  @for(job of jobOptions; track job){<option [value]="job" [selected]="job === plan.standby1">{{ job }}</option>}
+                </select>
+                <span class="job-value" [class.is-empty]="!plan.standby1" aria-hidden="true"><span>{{ plan.standby1 || "-" }}</span></span>
+                </div>
               </td>
               <td>
                 <select
-                  class="sorting-select"
+                  class="sorting-select sort-select"
                   [class.is-sorting]="plan.sorting1 === 'Sort'"
                   [value]="plan.sorting1"
                   (change)="setSorting(plan, 'sorting1', $any($event.target).value)"
@@ -477,19 +528,24 @@
                 </select>
               </td>
               <td>
-                <button
-                  type="button"
-                  class="board-cell marker-blue"
-                  (click)="openCell($event, plan, 'standby2')"
+                <div class="job-picker">
+                <select
+                  class="sorting-select job-select"
+                  [class.is-empty]="!plan.standby2"
+                  (change)="setJob(plan, 'standby2', $any($event.target).value)"
                   [disabled]="!canEdit"
-                  [attr.aria-label]="'แก้ไข Stand By 2 เครื่อง ' + plan.machine"
+                  [attr.aria-label]="'Stand By 2 เครื่อง ' + plan.machine"
+                  [title]="plan.standby2"
                 >
-                  {{ plan.standby2 || "＋ เขียนงาน" }}
-                </button>
+                  <option value="" [selected]="!plan.standby2">-</option>
+                  @for(job of jobOptions; track job){<option [value]="job" [selected]="job === plan.standby2">{{ job }}</option>}
+                </select>
+                <span class="job-value" [class.is-empty]="!plan.standby2" aria-hidden="true"><span>{{ plan.standby2 || "-" }}</span></span>
+                </div>
               </td>
               <td>
                 <select
-                  class="sorting-select"
+                  class="sorting-select sort-select"
                   [class.is-sorting]="plan.sorting2 === 'Sort'"
                   [value]="plan.sorting2"
                   (change)="setSorting(plan, 'sorting2', $any($event.target).value)"
@@ -511,21 +567,39 @@
                   {{ plan.balance || "＋" }}
                 </button>
               </td>
-              <td>
-                <button
-                  type="button"
-                  class="board-cell marker-red"
-                  (click)="openCell($event, plan, 'dieShotAlarm')"
-                  [disabled]="!canEdit"
-                  [attr.aria-label]="'แก้ไขจำนวน Shot ที่ตั้งเตือน เครื่อง ' + plan.machine"
-                >
-                  {{ plan.dieShotAlarm ?? "＋" }}
-                </button>
+              @if (showExtraStandby) {
+                <td class="extra-standby">
+                  <div class="job-picker">
+                    <select class="sorting-select job-select" [class.is-empty]="!plan.standby3"
+                      (change)="setJob(plan, 'standby3', $any($event.target).value)" [disabled]="!canEdit"
+                      [attr.aria-label]="'Stand By 3 เครื่อง ' + plan.machine" [title]="plan.standby3">
+                      <option value="" [selected]="!plan.standby3">-</option>
+                      @for (job of jobOptions; track job) { <option [value]="job" [selected]="job === plan.standby3">{{ job }}</option> }
+                    </select>
+                    <span class="job-value" [class.is-empty]="!plan.standby3" aria-hidden="true"><span>{{ plan.standby3 || "-" }}</span></span>
+                  </div>
+                </td>
+                <td class="extra-standby">
+                  <div class="job-picker">
+                    <select class="sorting-select job-select" [class.is-empty]="!plan.standby4"
+                      (change)="setJob(plan, 'standby4', $any($event.target).value)" [disabled]="!canEdit"
+                      [attr.aria-label]="'Stand By 4 เครื่อง ' + plan.machine" [title]="plan.standby4">
+                      <option value="" [selected]="!plan.standby4">-</option>
+                      @for (job of jobOptions; track job) { <option [value]="job" [selected]="job === plan.standby4">{{ job }}</option> }
+                    </select>
+                    <span class="job-value" [class.is-empty]="!plan.standby4" aria-hidden="true"><span>{{ plan.standby4 || "-" }}</span></span>
+                  </div>
+                </td>
+              }
+              <td class="delete-column">
+                <button type="button" class="delete-plan-button" disabled
+                  [attr.aria-label]="'ลบแผนเครื่อง ' + plan.machine"
+                  title="รอระบบลบแผน"><i class="fas fa-trash-alt" aria-hidden="true"></i></button>
               </td>
             </tr>
             } @if(visiblePlans.length===0){
             <tr>
-              <td colspan="12" class="empty">ไม่พบข้อมูลที่ตรงกับการค้นหา</td>
+              <td [attr.colspan]="showExtraStandby ? 15 : 13" class="empty">ไม่พบข้อมูลที่ตรงกับการค้นหา</td>
             </tr>
             }
           </tbody>
@@ -752,14 +826,14 @@
       aria-label="QC"
     >
       <option value="">ยังไม่ระบุ</option>
-      <option value="OK">OK</option>
-      <option value="รอตรวจ">รอตรวจ</option>
-      <option value="NG">NG</option></select
+      @for(option of qcOptions; track option){
+      <option [value]="option">{{ option }}</option>
+      }</select
     >} @else if(activeCell.field==='speed' ||
-    activeCell.field==='targetSpeed' || activeCell.field==='dieShotAlarm'){<input
+    activeCell.field==='targetSpeed'){<input
       type="number"
-      [min]="activeCell.field === 'dieShotAlarm' ? 1 : 0"
-      [step]="activeCell.field === 'dieShotAlarm' ? 1 : 'any'"
+      min="0"
+      step="any"
       name="cell"
       [(ngModel)]="cellDraft"
       [attr.aria-label]="fieldLabel(activeCell.field)"

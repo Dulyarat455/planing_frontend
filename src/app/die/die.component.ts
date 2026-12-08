@@ -15,6 +15,7 @@ interface LookupOption {
 
 interface DieMapping {
   id?: number;
+  target: number | null;
   Group: LookupOption;
   Machine: LookupOption;
 }
@@ -27,6 +28,7 @@ interface DieRow extends LookupOption {
 interface DieTableRow extends DieRow {
   groupNames: string;
   machineNames: string;
+  targetValues: string;
 }
 
 interface UnconfirmedSave {
@@ -40,6 +42,7 @@ interface DieUpdate {
   name: string;
   groupId: number;
   machineId: number;
+  target: number;
   mappingId?: number;
 }
 
@@ -119,6 +122,7 @@ export class DieComponent implements OnInit {
   });
 
   name = '';
+  target: number | null = null;
   editingDie: DieRow | null = null;
   editingMapping: DieMapping | null = null;
   isLoading = false;
@@ -144,6 +148,7 @@ export class DieComponent implements OnInit {
 
   get canSave(): boolean {
     return Boolean(this.name.trim() && !this.needsMapping &&
+      this.target !== null && Number.isInteger(this.target) && this.target >= 0 && this.target <= 2147483647 &&
       this.hasSelectedOption(this.group) && this.hasSelectedOption(this.machine) &&
       !this.isLoading && !this.isLoadingOptions && !this.isSaving);
   }
@@ -179,6 +184,8 @@ export class DieComponent implements OnInit {
             ...die,
             groupNames: die.MapDieMachineGroup?.map(mapping => mapping.Group.name).join(', ') || '—',
             machineNames: die.MapDieMachineGroup?.map(mapping => mapping.Machine.name).join(', ') || '—',
+            targetValues: die.MapDieMachineGroup?.map(mapping =>
+              mapping.target == null ? '—' : mapping.target.toLocaleString('en-US')).join(', ') || '—',
           })));
           const { groups, machines } = this.filterOptions();
           if (!groups.some(group => group.id === this.groupFilter())) this.groupFilter.set(null);
@@ -202,6 +209,7 @@ export class DieComponent implements OnInit {
 
   selectMapping(mapping: DieMapping | null): void {
     this.editingMapping = mapping;
+    this.target = mapping?.target ?? null;
     this.selectOption(this.group, mapping?.Group ?? null);
     this.selectOption(this.machine, mapping?.Machine ?? null);
   }
@@ -318,9 +326,10 @@ export class DieComponent implements OnInit {
   saveDie(dialog: HTMLDialogElement): void {
     const { selected: group } = this.group;
     const { selected: machine } = this.machine;
-    if (!this.isAdmin || !dialog.open || !this.canSave || !group || !machine) return;
+    const target = this.target;
+    if (!this.isAdmin || !dialog.open || !this.canSave || !group || !machine || target === null) return;
 
-    const payload = { name: this.name.trim(), groupId: group.id, machineId: machine.id };
+    const payload = { name: this.name.trim(), groupId: group.id, machineId: machine.id, target };
     const mappingId = this.editingMapping?.id;
     const update: DieUpdate | undefined = this.editingDie
       ? { ...payload, dieId: this.editingDie.id, ...(mappingId == null ? {} : { mappingId }) }
@@ -384,7 +393,8 @@ export class DieComponent implements OnInit {
     const die = results?.find(row => row.id === update.dieId && row.name === update.name);
     return die?.MapDieMachineGroup?.some(mapping =>
       (update.mappingId == null || mapping.id === update.mappingId) &&
-      mapping.Group.id === update.groupId && mapping.Machine.id === update.machineId,
+      mapping.Group.id === update.groupId && mapping.Machine.id === update.machineId &&
+      mapping.target === update.target,
     ) ?? false;
   }
 

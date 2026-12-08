@@ -8,6 +8,7 @@ import { PlanningAuthService } from '../services/planning-auth.service';
 
 const imageEndpoint = config.apiServer + '/api/board/fullscreen-image';
 const imageListEndpoint = config.apiServer + '/api/board/fullscreen-images';
+const machineListEndpoint = config.apiServer + '/api/machine/list';
 const originalImage = { id: 'legacy', name: 'รูปแนบเดิม' };
 const uploadedImage = { id: 'new-image', name: 'แผนการผลิต.png' };
 
@@ -34,30 +35,123 @@ describe('PlanningBoardComponent change history', () => {
     });
   });
   afterEach(() => {
-    TestBed.inject(HttpTestingController).verify();
+    const http = TestBed.inject(HttpTestingController);
+    http.match(machineListEndpoint).filter(request => !request.cancelled)
+      .forEach(request => request.flush({ results: [] }));
+    http.verify();
     localStorage.removeItem('lamination-planning-mock-v1');
     localStorage.removeItem('planning_change_logs_v1');
     localStorage.removeItem('planning_operator_v1');
     TestBed.inject(PlanningAuthService).endPreview();
   });
 
-  it('records the machine field edited on the board', fakeAsync(() => {
+  it('records a Stamping value selected from the board dropdown', () => {
     const fixture = TestBed.createComponent(PlanningBoardComponent);
     const board = fixture.componentInstance;
-    board.activeCell = { machine: 'A6', field: 'stamping' };
-    board.cellDraft = '1917-999';
-    board.saveCell();
+    fixture.detectChanges();
+    const select = fixture.nativeElement.querySelector('select[aria-label="Stamping เครื่อง A6"]') as HTMLSelectElement;
+    expect(select.options[0].value).toBe('');
+    expect(select.options[0].textContent?.trim()).toBe('-');
+    expect(Array.from(select.options, option => option.value)).toContain('1929-701');
+    expect(select.value).toBe('1917-802 + 2617-751');
+    select.value = '1929-701';
+    select.dispatchEvent(new Event('change'));
 
     const record = TestBed.inject(MachineChangeLogService).getRecords()[0];
     expect(record.machine).toBe('A6');
     expect(record.field).toBe('Stamping');
     expect(record.previousValue).toBe('1917-802 + 2617-751');
-    expect(record.nextValue).toBe('1917-999');
+    expect(record.nextValue).toBe('1929-701');
     expect(record.name).toBe('Board tester');
     expect(record.empNo).toBe('BOARD1');
     expect(record.demo).toBeFalse();
-    tick(3200);
-  }));
+    expect(board.plans[0].stamping).toBe('1929-701');
+  });
+
+  it('selects and clears Stamping and both Stand By fields in regular and fullscreen views', () => {
+    const fixture = TestBed.createComponent(PlanningBoardComponent);
+    const board = fixture.componentInstance;
+    fixture.detectChanges();
+    const select = (field: string) => fixture.nativeElement.querySelector(`select[aria-label="${field} เครื่อง A6"]`) as HTMLSelectElement;
+    const stamping = select('Stamping');
+    const standby1 = select('Stand By 1');
+    const standby2 = select('Stand By 2');
+    expect(standby2.value).toBe('');
+    expect(standby2.options[0].disabled).toBeFalse();
+    expect(Array.from(standby2.options, option => option.value)).toContain('1914-728');
+
+    stamping.value = '';
+    stamping.dispatchEvent(new Event('change'));
+    standby1.value = '';
+    standby1.dispatchEvent(new Event('change'));
+    standby2.value = '1914-728';
+    standby2.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect([board.plans[0].stamping,board.plans[0].standby1,board.plans[0].standby2]).toEqual(['','','1914-728']);
+    expect([stamping.value,standby1.value,standby2.value]).toEqual(['','','1914-728']);
+
+    board.isBoardFullscreen = true;
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.board').classList).toContain('board-expanded');
+    expect([select('Stamping').value,select('Stand By 1').value,select('Stand By 2').value]).toEqual(['','','1914-728']);
+    standby2.value = '';
+    standby2.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(board.plans[0].standby2).toBe('');
+    expect(Array.from(standby2.options, option => option.value)).toContain('1914-728');
+
+    const saved = JSON.parse(localStorage.getItem('lamination-planning-mock-v1') || '{}');
+    expect([saved.plans[0].stamping,saved.plans[0].standby1,saved.plans[0].standby2]).toEqual(['','','']);
+    const changes = TestBed.inject(MachineChangeLogService).getRecords().filter(change => !change.demo);
+    expect(changes.map(change => [change.field,change.nextValue])).toEqual([
+      ['Stand By 2','—'],['Stand By 2','1914-728'],['Stand By 1','—'],['Stamping','—'],
+    ]);
+  });
+
+  it('reveals Stand By 3 and 4 from the right and keeps their values when hidden', () => {
+    const fixture = TestBed.createComponent(PlanningBoardComponent);
+    const board = fixture.componentInstance;
+    fixture.detectChanges();
+    const toggle = fixture.nativeElement.querySelector('.extra-standby-button') as HTMLButtonElement;
+    const table = () => fixture.nativeElement.querySelector('.whiteboard-table') as HTMLTableElement;
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(table().querySelectorAll('thead th').length).toBe(13);
+
+    toggle.click();
+    fixture.detectChanges();
+    const headers = Array.from(table().querySelectorAll('thead th'), th => th.textContent?.trim());
+    expect(headers.slice(-4)).toEqual(['BAL. M/C', 'STAND BY 3', 'STAND BY 4', 'ลบ']);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    const firstRow = table().querySelector('tbody tr') as HTMLTableRowElement;
+    expect(firstRow.children.length).toBe(15);
+    const standby3 = firstRow.querySelector('select[aria-label="Stand By 3 เครื่อง A6"]') as HTMLSelectElement;
+    const standby4 = firstRow.querySelector('select[aria-label="Stand By 4 เครื่อง A6"]') as HTMLSelectElement;
+    expect(standby3.options[0].value).toBe('');
+    expect(standby4.options[0].textContent?.trim()).toBe('-');
+    expect(Array.from(standby3.options, option => option.value)).toContain('1929-701');
+    standby3.value = '1929-701';
+    standby3.dispatchEvent(new Event('change'));
+    standby4.value = '1914-728';
+    standby4.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect([board.plans[0].standby3, board.plans[0].standby4]).toEqual(['1929-701', '1914-728']);
+
+    toggle.click();
+    fixture.detectChanges();
+    expect(table().querySelectorAll('thead th').length).toBe(13);
+    toggle.click();
+    board.isBoardFullscreen = true;
+    fixture.detectChanges();
+    const restoredRow = table().querySelector('tbody tr') as HTMLTableRowElement;
+    const restoredStandby3 = restoredRow.querySelector('select[aria-label="Stand By 3 เครื่อง A6"]') as HTMLSelectElement;
+    const restoredStandby4 = restoredRow.querySelector('select[aria-label="Stand By 4 เครื่อง A6"]') as HTMLSelectElement;
+    expect([restoredStandby3.value, restoredStandby4.value]).toEqual(['1929-701', '1914-728']);
+    const wrap = table().closest('.table-wrap') as HTMLElement;
+    expect(table().getBoundingClientRect().width).toBeLessThanOrEqual(wrap.clientWidth + 1);
+    expect(wrap.scrollWidth).toBeLessThanOrEqual(wrap.clientWidth + 1);
+    const saved = JSON.parse(localStorage.getItem('lamination-planning-mock-v1') || '{}');
+    expect([saved.plans[0].standby3, saved.plans[0].standby4]).toEqual(['1929-701', '1914-728']);
+  });
 
   it('keeps guest Planning read-only while allowing fullscreen rotation', () => {
     TestBed.inject(PlanningAuthService).endPreview();
@@ -71,13 +165,13 @@ describe('PlanningBoardComponent change history', () => {
     expect(Array.from(fixture.nativeElement.querySelectorAll('.whiteboard-table .board-cell')).every((button: any) => button.disabled)).toBeTrue();
     expect(Array.from(fixture.nativeElement.querySelectorAll('.whiteboard-table select')).every((select: any) => select.disabled)).toBeTrue();
 
-    board.activeCell = { machine: 'A6', field: 'dieShotAlarm' };
+    board.activeCell = { machine: 'A6', field: 'speed' };
     board.cellDraft = '12000';
     board.saveCell();
     board.setUrgency(board.plans[0], '1');
     board.openTask('request');
     board.saveMetrics();
-    expect(board.plans[0].dieShotAlarm).toBeNull();
+    expect(board.plans[0].speed).toBe(600);
     expect(board.plans[0].urgent).toBeNull();
     expect(board.editingTask).toBeNull();
     expect(localStorage.getItem('lamination-planning-mock-v1')).toBeNull();
@@ -94,37 +188,251 @@ describe('PlanningBoardComponent change history', () => {
     board.stopAutoPlay();
   });
 
-  it('shows and saves a whole-shot die alarm threshold per machine', fakeAsync(() => {
+  it('shows one Die Shot Alarm column and preserves legacy shot thresholds', () => {
+    localStorage.setItem('lamination-planning-mock-v1', JSON.stringify({
+      plans: [{ machine: 'A6', dieShotAlarm: 12000 }],
+    }));
     const fixture = TestBed.createComponent(PlanningBoardComponent);
     const board = fixture.componentInstance;
     fixture.detectChanges();
 
-    const header = fixture.nativeElement.querySelector('.whiteboard-table thead th:last-child') as HTMLElement;
-    expect(header.textContent?.replace(/\s+/g, ' ').trim()).toBe('DIE SHOT ALARM');
-    board.activeCell = { machine: 'A6', field: 'dieShotAlarm' };
-    board.cellDraft = '12000';
-    board.saveCell();
-    fixture.detectChanges();
-
+    const headers = Array.from(fixture.nativeElement.querySelectorAll('.whiteboard-table thead th')) as HTMLElement[];
+    expect(headers.length).toBe(13);
+    expect(headers[4].textContent?.trim()).toBe('DIE SHOT ALARM');
+    expect(headers[11].textContent?.trim()).toBe('BAL. M/C');
+    expect(headers[12].textContent?.trim()).toBe('ลบ');
     const row = fixture.nativeElement.querySelector('.whiteboard-table tbody tr') as HTMLTableRowElement;
-    expect(row.lastElementChild?.textContent?.trim()).toBe('12000');
+    expect(row.children.length).toBe(13);
+    expect(board.plans[0].dieShotAlarm).toBe(12000);
+    expect(row.querySelector('button[aria-label^="แก้ไขจำนวน Shot"]')).toBeNull();
+
+    const select = row.querySelector('.die-comp-select') as HTMLSelectElement;
+    select.value = 'Over';
+    select.dispatchEvent(new Event('change'));
     expect(board.plans[0].dieShotAlarm).toBe(12000);
     expect(JSON.parse(localStorage.getItem('lamination-planning-mock-v1') || '{}').plans[0].dieShotAlarm).toBe(12000);
-    const change = TestBed.inject(MachineChangeLogService).getRecords()[0];
-    expect([change.field, change.previousValue, change.nextValue]).toEqual(['Die Shot Alarm', '—', '12000']);
+  });
 
-    board.activeCell = { machine: 'A6', field: 'dieShotAlarm' };
-    board.cellDraft = '1.5';
-    board.saveCell();
-    expect(board.plans[0].dieShotAlarm).toBe(12000);
+  it('selects an unused machine, saves it, and shows a disabled delete placeholder', () => {
+    const fixture = TestBed.createComponent(PlanningBoardComponent);
+    const board = fixture.componentInstance;
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne({ method: 'GET', url: machineListEndpoint }).flush({
+      results: [{ name: 'A6' }, { name: 'A7' }, { name: 'C14' }],
+    });
+    fixture.detectChanges();
+
+    const firstRow = () => fixture.nativeElement.querySelector('.whiteboard-table tbody tr') as HTMLTableRowElement;
+    const machineSelect = firstRow().querySelector('.machine-select') as HTMLSelectElement;
+    expect(machineSelect.value).toBe('A6');
+    expect(Array.from(machineSelect.options, option => [option.value, option.disabled])).toContain(['A7', true]);
+    expect(Array.from(machineSelect.options, option => [option.value, option.disabled])).toContain(['C14', false]);
+
+    machineSelect.value = 'A7';
+    machineSelect.dispatchEvent(new Event('change'));
+    expect(board.plans[0].machine).toBe('A6');
+    machineSelect.value = 'C14';
+    machineSelect.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(board.plans[0].machine).toBe('C14');
+    expect(new Set(board.plans.map(plan => plan.machine)).size).toBe(16);
+    expect(firstRow().querySelector('.machine-select')?.getAttribute('aria-label')).toContain('C14');
+    const saved = JSON.parse(localStorage.getItem('lamination-planning-mock-v1') || '{}');
+    expect(saved.boardMachines[0]).toBe('C14');
+    expect(saved.plans.find((plan: { machine: string }) => plan.machine === 'A6')).toBeDefined();
+    expect(TestBed.inject(MachineChangeLogService).getRecords().find(change => change.field === 'M/C No.')?.nextValue).toBe('C14');
+
+    const deleteButton = firstRow().querySelector('.delete-plan-button') as HTMLButtonElement;
+    expect(deleteButton.disabled).toBeTrue();
+    deleteButton.click();
+    expect(board.plans).toHaveSize(16);
+
+    const restored = TestBed.createComponent(PlanningBoardComponent);
+    http.expectOne({ method: 'GET', url: machineListEndpoint }).flush({ results: [{ name: 'C14' }] });
+    expect(restored.componentInstance.plans[0].machine).toBe('C14');
+    expect(restored.componentInstance.plans).toHaveSize(16);
+  });
+
+  it('restores saved work when selecting a machine that was previously outside the board', () => {
+    localStorage.setItem('lamination-planning-mock-v1', JSON.stringify({
+      plans: [{ machine: 'A6', stamping: 'A6 work' }, { machine: 'C14', stamping: 'C14 work' }],
+    }));
+    const board = TestBed.createComponent(PlanningBoardComponent).componentInstance;
+    board.setMachine(board.plans[0], 'C14');
+    expect(board.plans[0].stamping).toBe('C14 work');
+    const saved = JSON.parse(localStorage.getItem('lamination-planning-mock-v1') || '{}');
+    expect(saved.plans.find((plan: { machine: string }) => plan.machine === 'A6').stamping).toBe('A6 work');
+    expect(saved.plans.filter((plan: { machine: string }) => plan.machine === 'C14')).toHaveSize(1);
+    expect(TestBed.createComponent(PlanningBoardComponent).componentInstance.plans[0].stamping).toBe('C14 work');
+  });
+
+  it('shows every column in fullscreen and fits long board values in both views', () => {
+    const fixture = TestBed.createComponent(PlanningBoardComponent);
+    const board = fixture.componentInstance;
+    const longestJob = board.jobOptions.reduce((longest, job) => job.length > longest.length ? job : longest, '');
+    Object.assign(board.plans[0], {
+      stamping: longestJob, standby1: longestJob, standby2: longestJob,
+      qc: 'Waiting result Follow up', status: 'dieCompleteShot',
+    });
+    const canvas = document.createElement('canvas');
+    const context = canvas.getContext('2d')!;
+
+    for (const fullscreen of [false, true]) {
+      board.isBoardFullscreen = fullscreen;
+      fixture.detectChanges();
+      const table = fixture.nativeElement.querySelector('.whiteboard-table') as HTMLTableElement;
+      const headers = Array.from(table.querySelectorAll('thead th')) as HTMLElement[];
+      expect(headers.length).toBe(13);
+      headers.forEach(header => expect(header.scrollWidth).toBeLessThanOrEqual(header.clientWidth + 1));
+      const qcWidthPercent = headers[6].getBoundingClientRect().width / table.getBoundingClientRect().width * 100;
+      expect(qcWidthPercent).toBeGreaterThan(fullscreen ? 8 : 9);
+      expect(qcWidthPercent).toBeLessThan(fullscreen ? 10 : 11);
+
+      if (fullscreen) {
+        const wrap = table.closest('.table-wrap') as HTMLElement;
+        expect(table.getBoundingClientRect().width).toBeLessThanOrEqual(wrap.clientWidth + 1);
+        expect(wrap.scrollWidth).toBeLessThanOrEqual(wrap.clientWidth + 1);
+      }
+
+      const row = table.querySelector('tbody tr') as HTMLTableRowElement;
+      const jobs = Array.from(row.querySelectorAll('.job-select')) as HTMLSelectElement[];
+      expect(jobs.length).toBe(3);
+      jobs.forEach(select => {
+        if (fullscreen) {
+          const value = select.nextElementSibling as HTMLElement;
+          const text = value.firstElementChild as HTMLElement;
+          expect(text.textContent?.trim()).toBe(longestJob);
+          expect(text.scrollWidth).toBeLessThanOrEqual(text.clientWidth + 1);
+          expect(text.scrollHeight).toBeLessThanOrEqual(value.clientHeight + 1);
+        } else {
+          const style = getComputedStyle(select);
+          context.font = style.font;
+          const available = select.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - 12;
+          expect(context.measureText(longestJob).width).toBeLessThanOrEqual(available);
+        }
+      });
+
+      const qcButton = row.children[6].querySelector('.board-cell') as HTMLButtonElement;
+      const qcText = qcButton.querySelector('.qc') as HTMLElement;
+      expect(qcText.getBoundingClientRect().right).toBeLessThanOrEqual(qcButton.getBoundingClientRect().right - 1);
+      if (fullscreen) {
+        expect(qcText.scrollHeight).toBeLessThanOrEqual(qcButton.clientHeight + 1);
+        expect(qcText.clientHeight).toBeGreaterThan(parseFloat(getComputedStyle(qcText).lineHeight));
+      }
+    }
+  });
+
+  it('edits Actual speed through the number input and updates its color against Target', fakeAsync(() => {
+    const fixture = TestBed.createComponent(PlanningBoardComponent);
+    const board = fixture.componentInstance;
+    fixture.detectChanges();
+    const actual = fixture.nativeElement.querySelector('button[aria-label="แก้ไข Speed เครื่อง A6"]') as HTMLButtonElement;
+
+    const saveActual = (value: string) => {
+      actual.click();
+      fixture.detectChanges();
+      tick();
+      const editor = fixture.nativeElement.querySelector('.cell-editor') as HTMLElement;
+      const input = editor.querySelector('input[type="number"]') as HTMLInputElement;
+      input.value = value;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      tick();
+      fixture.detectChanges();
+      expect(typeof board.cellDraft).toBe('number');
+      editor.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
+      fixture.detectChanges();
+    };
+
+    saveActual('450');
+    expect(board.plans[0].speed).toBe(450);
+    expect(actual.classList).toContain('is-below-target');
+    expect(getComputedStyle(actual).color).toBe('rgb(198, 40, 40)');
+    expect(JSON.parse(localStorage.getItem('lamination-planning-mock-v1') || '{}').plans[0].speed).toBe(450);
+
+    saveActual('500');
+    expect(board.plans[0].speed).toBe(500);
+    expect(actual.classList).not.toContain('is-below-target');
     tick(3200);
   }));
+
+  it('shows the four QC choices and saves a selected value', fakeAsync(() => {
+    const fixture = TestBed.createComponent(PlanningBoardComponent);
+    const board = fixture.componentInstance;
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('button[aria-label="แก้ไข QC เครื่อง A6"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    tick();
+    const editor = fixture.nativeElement.querySelector('.cell-editor') as HTMLElement;
+    const select = editor.querySelector('select[aria-label="QC"]') as HTMLSelectElement;
+    expect(Array.from(select.options, option => option.value)).toEqual([
+      '', 'OK', 'Sorting 100%', 'Follow up', 'Waiting result Follow up',
+    ]);
+    select.value = 'Sorting 100%';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    tick();
+    fixture.detectChanges();
+    editor.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
+    fixture.detectChanges();
+    expect(board.plans[0].qc).toBe('Sorting 100%');
+    expect(JSON.parse(localStorage.getItem('lamination-planning-mock-v1') || '{}').plans[0].qc).toBe('Sorting 100%');
+    tick(3200);
+  }));
+
+  it('converts old QC values when restoring saved board data', () => {
+    localStorage.setItem('lamination-planning-mock-v1', JSON.stringify({
+      plans: [{ machine: 'A6', qc: 'รอตรวจ' }, { machine: 'A7', qc: 'NG' }],
+    }));
+    const board = TestBed.createComponent(PlanningBoardComponent).componentInstance;
+    expect(board.plans.slice(0,2).map(plan => plan.qc)).toEqual(['Waiting result Follow up','Follow up']);
+  });
+
+  it('saves Die Shot Alarm per machine and allows clearing it with the dash option', () => {
+    const fixture = TestBed.createComponent(PlanningBoardComponent);
+    fixture.detectChanges();
+    const headers = Array.from(fixture.nativeElement.querySelectorAll('.whiteboard-table thead th')) as HTMLElement[];
+    expect(headers[4].textContent?.trim()).toBe('DIE SHOT ALARM');
+
+    const select = fixture.nativeElement.querySelector('.whiteboard-table tbody tr .die-comp-select') as HTMLSelectElement;
+    expect(Array.from(select.options).map(option => option.value)).toEqual(['', 'Over', 'Alarm']);
+    expect(select.options[0].textContent?.trim()).toBe('-');
+    expect(select.options[0].disabled).toBeFalse();
+    expect(select.value).toBe('');
+
+    select.value = 'Over';
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(select.classList.contains('is-over')).toBeTrue();
+    expect(getComputedStyle(select).backgroundColor).toBe('rgb(189, 48, 48)');
+    expect(fixture.componentInstance.plans[0].dieComp).toBe('Over');
+
+    select.value = 'Alarm';
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(select.classList.contains('is-alarm')).toBeTrue();
+    expect(select.classList.contains('is-over')).toBeFalse();
+    expect(getComputedStyle(select).backgroundColor).toBe('rgb(255, 222, 98)');
+    expect(JSON.parse(localStorage.getItem('lamination-planning-mock-v1') || '{}').plans[0].dieComp).toBe('Alarm');
+
+    select.value = '';
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(select.value).toBe('');
+    expect(select.classList.contains('is-over')).toBeFalse();
+    expect(select.classList.contains('is-alarm')).toBeFalse();
+    expect(JSON.parse(localStorage.getItem('lamination-planning-mock-v1') || '{}').plans[0].dieComp).toBe('');
+
+    const restored = TestBed.createComponent(PlanningBoardComponent);
+    restored.detectChanges();
+    expect(restored.componentInstance.plans[0].dieComp).toBe('');
+    const changes = TestBed.inject(MachineChangeLogService).getRecords().filter(change => change.field === 'Die Shot Alarm');
+    expect(changes.map(change => [change.previousValue, change.nextValue])).toEqual([['Alarm', '—'], ['Over', 'Alarm'], ['—', 'Over']]);
+  });
 
   it('changes Sort 1 and Sort 2 from the table dropdowns and saves the selected values', () => {
     const fixture = TestBed.createComponent(PlanningBoardComponent);
     fixture.detectChanges();
     const row = fixture.nativeElement.querySelector('.whiteboard-table tbody tr') as HTMLTableRowElement;
-    const selects = row.querySelectorAll<HTMLSelectElement>('.sorting-select');
+    const selects = row.querySelectorAll<HTMLSelectElement>('.sort-select');
     expect(selects.length).toBe(2);
     expect(Array.from(selects[0].options).map(option => option.value)).toEqual(['Sort', 'No Sort']);
     expect(selects[0].value).toBe('No Sort');
@@ -153,26 +461,48 @@ describe('PlanningBoardComponent change history', () => {
       ],
     }));
     const fixture = TestBed.createComponent(PlanningBoardComponent);
-    expect(fixture.componentInstance.plans.map(plan => [plan.sorting1,plan.sorting2])).toEqual([
+    expect(fixture.componentInstance.plans.slice(0,2).map(plan => [plan.sorting1,plan.sorting2])).toEqual([
       ['No Sort','Sort'],['No Sort','Sort'],
     ]);
   });
 
-  it('shows fourteen machines while preserving saved C12 and C13 data', fakeAsync(() => {
-    const machineIds = ['A6','A7','A8','A9','A10','A11','A12','B10','B11','B12','B13','C9','C10','C11','C12','C13'];
+  it('shows at most sixteen machines while preserving saved data beyond the board', fakeAsync(() => {
+    const machineIds = ['A6','A7','A8','A9','A10','A11','A12','B10','B11','B12','B13','C9','C10','C11','C12','C13','C14'];
     localStorage.setItem('lamination-planning-mock-v1', JSON.stringify({
-      plans: machineIds.map(machine => ({ machine, stamping: machine === 'C12' ? 'saved C12 work' : '' })),
+      plans: machineIds.map(machine => ({ machine, stamping: `saved ${machine} work` })),
     }));
 
-    const board = TestBed.createComponent(PlanningBoardComponent).componentInstance;
-    expect(board.plans.map(plan => plan.machine)).toEqual(machineIds.slice(0, 14));
+    const fixture = TestBed.createComponent(PlanningBoardComponent);
+    const board = fixture.componentInstance;
+    expect(board.plans.map(plan => plan.machine)).toEqual(machineIds.slice(0, 16));
+    expect(board.plans.find(plan => plan.machine === 'C12')?.stamping).toBe('saved C12 work');
+    fixture.detectChanges();
+    board.isBoardFullscreen = true;
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelectorAll('.whiteboard-table tbody tr').length).toBe(16);
 
     board.saveMetrics();
     const saved = JSON.parse(localStorage.getItem('lamination-planning-mock-v1') || '{}');
-    expect(saved.plans).toHaveSize(16);
-    expect(saved.plans.find((plan: { machine: string }) => plan.machine === 'C12').stamping).toBe('saved C12 work');
+    expect(saved.plans).toHaveSize(17);
+    expect(saved.plans.find((plan: { machine: string }) => plan.machine === 'C14').stamping).toBe('saved C14 work');
     tick(3200);
   }));
+
+  it('adds C12 and C13 when restoring a saved fourteen-machine board', () => {
+    const machineIds = ['A6','A7','A8','A9','A10','A11','A12','B10','B11','B12','B13','C9','C10','C11'];
+    localStorage.setItem('lamination-planning-mock-v1', JSON.stringify({
+      plans: machineIds.map(machine => ({ machine, stamping: machine === 'A6' ? 'saved work' : '' })),
+    }));
+
+    const fixture = TestBed.createComponent(PlanningBoardComponent);
+    const board = fixture.componentInstance;
+    fixture.detectChanges();
+    expect(board.plans.map(plan => plan.machine)).toEqual([...machineIds,'C12','C13']);
+    expect(board.plans[0].stamping).toBe('saved work');
+    expect(board.plans.slice(-2).map(plan => plan.status)).toEqual(['noLoad','noLoad']);
+    expect(board.urgencyOptions).toHaveSize(16);
+    expect(fixture.nativeElement.querySelectorAll('.whiteboard-table tbody tr').length).toBe(16);
+  });
 
   it('moves an urgent number to the latest selected machine without swapping another number', () => {
     const fixture = TestBed.createComponent(PlanningBoardComponent);
@@ -259,7 +589,7 @@ describe('PlanningBoardComponent change history', () => {
     expect(earlierRowSelect.value).toBe('2');
   });
 
-  it('shows all reference statuses after M/C NO. with soft row colors', fakeAsync(() => {
+  it('highlights M/C NO. through DIE SHOT ALARM for every status in regular and fullscreen views', fakeAsync(() => {
     const fixture = TestBed.createComponent(PlanningBoardComponent);
     const board = fixture.componentInstance;
     fixture.detectChanges();
@@ -268,25 +598,51 @@ describe('PlanningBoardComponent change history', () => {
     expect(row.children[1].textContent).toContain('Running');
     expect(row.children[2].querySelector('.urgent-select')).not.toBeNull();
     expect(row.getAttribute('data-status')).toBe('running');
-    expect(getComputedStyle(row).backgroundColor).toBe('rgb(197, 233, 209)');
+    expect(getComputedStyle(row).backgroundColor).toBe('rgba(0, 0, 0, 0)');
     expect(getComputedStyle(row.children[0]).backgroundColor).toBe('rgb(169, 220, 188)');
     expect(board.statusOptions.map(option => option.label)).toEqual([
-      'Running', 'Setup', 'DM Adjust', 'PD Adjust', 'QC Check', 'Die Complete Shot', 'No Load',
+      'Running', 'Setup', 'DM Adjust', 'PD Adjust', 'QC Setup', 'Die Complete Shot', 'No Load', 'MC Service', 'MM',
     ]);
     const filter = fixture.nativeElement.querySelector('select[aria-label="สถานะเครื่องจักร"]') as HTMLSelectElement;
     expect(Array.from(filter.options).map(option => option.textContent?.trim()).slice(1)).toEqual(board.statusOptions.map(option => option.label));
 
     const rowColors = [
       'rgb(197, 233, 209)', 'rgb(204, 236, 245)', 'rgb(245, 210, 210)',
-      'rgb(241, 208, 230)', 'rgb(248, 237, 184)', 'rgb(214, 224, 250)', 'rgb(224, 229, 232)',
+      'rgb(241, 208, 230)', 'rgb(248, 237, 184)', 'rgb(214, 224, 250)',
+      'rgb(224, 229, 232)', 'rgb(224, 229, 232)', 'rgb(224, 229, 232)',
     ];
-    board.statusOptions.forEach((option, index) => {
-      board.plans[0].status = option.value;
+    for (const fullscreen of [false, true]) {
+      board.isBoardFullscreen = fullscreen;
       fixture.detectChanges();
-      expect(row.getAttribute('data-status')).toBe(option.value);
-      expect(row.children[1].textContent).toContain(option.label);
-      expect(getComputedStyle(row).backgroundColor).toBe(rowColors[index]);
-    });
+      expect(fixture.nativeElement.querySelector('.board').classList.contains('board-expanded')).toBe(fullscreen);
+      board.statusOptions.forEach((option, index) => {
+        board.plans[0].status = option.value;
+        fixture.detectChanges();
+        expect(row.getAttribute('data-status')).toBe(option.value);
+        expect(row.children[1].textContent).toContain(option.label);
+        expect(getComputedStyle(row).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+        expect(getComputedStyle(row.children[0]).backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
+        for (let cell = 1; cell <= 4; cell++) {
+          expect(getComputedStyle(row.children[cell]).backgroundColor).toBe(rowColors[index]);
+        }
+        for (let cell = 5; cell < row.children.length; cell++) {
+          expect(getComputedStyle(row.children[cell]).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+        }
+        if (option.value === 'noLoad' || option.value === 'mcService' || option.value === 'mm') {
+          expect(row.querySelector('.machine-tag')?.classList).toContain('is-idle');
+        }
+        const icon = row.querySelector('.machine-state-icon .fas');
+        if (option.value === 'noLoad') expect(icon?.classList).toContain('fa-pause-circle');
+        if (option.value === 'qcSetup') expect(icon?.classList).toContain('fa-clipboard-list');
+        if (option.value === 'mcService') expect(icon?.classList).toContain('fa-cogs');
+        if (option.value === 'mm') expect(icon?.classList).toContain('fa-tools');
+        if (option.value === 'qcSetup' || option.value === 'mcService' || option.value === 'mm') {
+          expect(row.querySelector('.machine-state-icon')?.classList).toContain('is-detailed');
+        }
+      });
+    }
+    board.isBoardFullscreen = false;
+    fixture.detectChanges();
 
     board.activeCell = { machine: 'A6', field: 'status' };
     board.cellDraft = 'setup';
@@ -304,19 +660,42 @@ describe('PlanningBoardComponent change history', () => {
         { machine: 'A7', status: 'waiting' },
         { machine: 'A8', status: 'attention' },
         { machine: 'A9', status: 'idle' },
+        { machine: 'A10', status: 'qcCheck' },
       ],
     }));
     const board = TestBed.createComponent(PlanningBoardComponent).componentInstance;
-    expect(board.plans.map(plan => plan.status)).toEqual(['running','setup','qcCheck','noLoad']);
+    expect(board.plans.slice(0,5).map(plan => plan.status)).toEqual(['running','setup','qcSetup','noLoad','qcSetup']);
   });
+
+  it('saves MC Service and MM as machine statuses', fakeAsync(() => {
+    const fixture = TestBed.createComponent(PlanningBoardComponent);
+    const board = fixture.componentInstance;
+    fixture.detectChanges();
+    board.activeCell = { machine: 'A6', field: 'status' };
+    board.cellDraft = 'running';
+    fixture.detectChanges();
+    const editor = fixture.nativeElement.querySelector('select[aria-label="สถานะ"]') as HTMLSelectElement;
+    expect(Array.from(editor.options, option => option.textContent?.trim())).toContain('MC Service');
+    expect(Array.from(editor.options, option => option.textContent?.trim())).toContain('MM');
+    for (const status of ['mcService', 'mm'] as const) {
+      board.activeCell = { machine: 'A6', field: 'status' };
+      board.cellDraft = status;
+      board.saveCell();
+      expect(board.plans[0].status).toBe(status);
+    }
+    expect(JSON.parse(localStorage.getItem('lamination-planning-mock-v1') || '{}').plans[0].status).toBe('mm');
+    const restored = TestBed.createComponent(PlanningBoardComponent).componentInstance;
+    expect(restored.plans[0].status).toBe('mm');
+    tick(3200);
+  }));
 
   it('clears earlier duplicate urgent numbers when restoring saved plans', () => {
     localStorage.setItem('lamination-planning-mock-v1', JSON.stringify({
       plans: [{ machine: 'A6', urgent: 1 }, { machine: 'A7', urgent: 1 }, { machine: 'A8' }],
     }));
     const board = TestBed.createComponent(PlanningBoardComponent).componentInstance;
-    expect(board.plans.map(plan => plan.urgent)).toEqual([null,1,null]);
-    expect(board.urgencyOptions).toEqual([1,2,3]);
+    expect(board.plans.slice(0,3).map(plan => plan.urgent)).toEqual([null,1,null]);
+    expect(board.urgencyOptions).toEqual(Array.from({length:16},(_,index)=>index+1));
   });
 
   it('keeps the latest selected machine when restoring previously duplicated urgent numbers', () => {
@@ -325,7 +704,7 @@ describe('PlanningBoardComponent change history', () => {
     }));
     TestBed.inject(MachineChangeLogService).recordChange('A6','Urgent','—','1');
     const board = TestBed.createComponent(PlanningBoardComponent).componentInstance;
-    expect(board.plans.map(plan => plan.urgent)).toEqual([1,null,null]);
+    expect(board.plans.slice(0,3).map(plan => plan.urgent)).toEqual([1,null,null]);
   });
 
   it('shows the four field-board tables with the columns from the reference', () => {

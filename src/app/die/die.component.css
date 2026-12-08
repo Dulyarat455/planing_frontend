@@ -1,5 +1,5 @@
 dialog { width: min(540px, calc(100% - 32px)); }
-table { min-width: 32rem; }
+table { min-width: 40rem; }
 th:last-child { width: 104px; }
 .edit-button { padding: 4px 10px; }
 
@@ -66,6 +66,8 @@ th:last-child { width: 104px; }
   gap: 14px;
   margin-top: 14px;
 }
+
+.target-field { margin-top: 14px; }
 
 .lookup-options {
   max-height: 11rem;
