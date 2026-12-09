@@ -108,7 +108,7 @@ describe('PlanningBoardComponent change history', () => {
     ]);
   });
 
-  it('reveals Stand By 3 and 4 from the right and keeps their values when hidden', () => {
+  it('reveals Stand By 3 through 5 from the right and keeps their values when hidden', () => {
     const fixture = TestBed.createComponent(PlanningBoardComponent);
     const board = fixture.componentInstance;
     fixture.detectChanges();
@@ -120,21 +120,25 @@ describe('PlanningBoardComponent change history', () => {
     toggle.click();
     fixture.detectChanges();
     const headers = Array.from(table().querySelectorAll('thead th'), th => th.textContent?.trim());
-    expect(headers.slice(-4)).toEqual(['BAL. M/C', 'STAND BY 3', 'STAND BY 4', 'ลบ']);
+    expect(headers.slice(-5)).toEqual(['BAL. M/C', 'STAND BY 3', 'STAND BY 4', 'STAND BY 5', 'ลบ']);
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
     const firstRow = table().querySelector('tbody tr') as HTMLTableRowElement;
-    expect(firstRow.children.length).toBe(15);
+    expect(firstRow.children.length).toBe(16);
     const standby3 = firstRow.querySelector('select[aria-label="Stand By 3 เครื่อง A6"]') as HTMLSelectElement;
     const standby4 = firstRow.querySelector('select[aria-label="Stand By 4 เครื่อง A6"]') as HTMLSelectElement;
+    const standby5 = firstRow.querySelector('select[aria-label="Stand By 5 เครื่อง A6"]') as HTMLSelectElement;
     expect(standby3.options[0].value).toBe('');
     expect(standby4.options[0].textContent?.trim()).toBe('-');
+    expect(standby5.options[0].value).toBe('');
     expect(Array.from(standby3.options, option => option.value)).toContain('1929-701');
     standby3.value = '1929-701';
     standby3.dispatchEvent(new Event('change'));
     standby4.value = '1914-728';
     standby4.dispatchEvent(new Event('change'));
+    standby5.value = '1923-770';
+    standby5.dispatchEvent(new Event('change'));
     fixture.detectChanges();
-    expect([board.plans[0].standby3, board.plans[0].standby4]).toEqual(['1929-701', '1914-728']);
+    expect([board.plans[0].standby3, board.plans[0].standby4, board.plans[0].standby5]).toEqual(['1929-701', '1914-728', '1923-770']);
 
     toggle.click();
     fixture.detectChanges();
@@ -145,12 +149,14 @@ describe('PlanningBoardComponent change history', () => {
     const restoredRow = table().querySelector('tbody tr') as HTMLTableRowElement;
     const restoredStandby3 = restoredRow.querySelector('select[aria-label="Stand By 3 เครื่อง A6"]') as HTMLSelectElement;
     const restoredStandby4 = restoredRow.querySelector('select[aria-label="Stand By 4 เครื่อง A6"]') as HTMLSelectElement;
-    expect([restoredStandby3.value, restoredStandby4.value]).toEqual(['1929-701', '1914-728']);
+    const restoredStandby5 = restoredRow.querySelector('select[aria-label="Stand By 5 เครื่อง A6"]') as HTMLSelectElement;
+    expect([restoredStandby3.value, restoredStandby4.value, restoredStandby5.value]).toEqual(['1929-701', '1914-728', '1923-770']);
     const wrap = table().closest('.table-wrap') as HTMLElement;
     expect(table().getBoundingClientRect().width).toBeLessThanOrEqual(wrap.clientWidth + 1);
     expect(wrap.scrollWidth).toBeLessThanOrEqual(wrap.clientWidth + 1);
     const saved = JSON.parse(localStorage.getItem('lamination-planning-mock-v1') || '{}');
-    expect([saved.plans[0].standby3, saved.plans[0].standby4]).toEqual(['1929-701', '1914-728']);
+    expect([saved.plans[0].standby3, saved.plans[0].standby4, saved.plans[0].standby5]).toEqual(['1929-701', '1914-728', '1923-770']);
+    expect(TestBed.inject(MachineChangeLogService).getRecords()[0].field).toBe('Stand By 5');
   });
 
   it('keeps guest Planning read-only while allowing fullscreen rotation', () => {

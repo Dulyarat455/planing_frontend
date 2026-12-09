@@ -8,12 +8,19 @@ import { AppComponent } from '../app.component';
 import { routes } from '../app.routes';
 import { PlanningAuthService } from '../services/planning-auth.service';
 
-describe('Die management', () => {
-  const dieListUrl = config.apiServer + '/api/die/list';
-  const createUrl = config.apiServer + '/api/die/create';
-  const updateUrl = config.apiServer + '/api/die/update';
+describe('Die management panels', () => {
+  const api = config.apiServer + '/api/die';
+  const dieListUrl = api + '/list';
+  const mappingListUrl = api + '/listMapDieMachineGroup';
   const groupListUrl = config.apiServer + '/api/group/list';
   const machineListUrl = config.apiServer + '/api/machine/list';
+  const die = { id: 20, name: 'DIE-23', state: 'false', status: 'use' };
+  const mapping = {
+    id: 31, dieId: 20, groupId: 4, machineId: 9, target: 800,
+    Die: { id: 20, name: 'DIE-23' },
+    Group: { id: 4, name: 'Finishing' },
+    Machine: { id: 9, name: 'A10' },
+  };
   let fixture: ComponentFixture<AppComponent>;
   let page: HTMLElement;
   let http: HttpTestingController;
@@ -23,7 +30,6 @@ describe('Die management', () => {
       imports: [AppComponent],
       providers: [provideRouter(routes), provideHttpClient(), provideHttpClientTesting()],
     }).compileComponents();
-
     const auth = TestBed.inject(PlanningAuthService);
     auth.endPreview();
     auth.acceptLogin({
@@ -34,400 +40,170 @@ describe('Die management', () => {
     fixture = TestBed.createComponent(AppComponent);
     page = fixture.nativeElement;
     fixture.detectChanges();
-
     page.querySelector<HTMLAnchorElement>('app-sidebar a[href="/die"]')!.click();
     await fixture.whenStable();
     fixture.detectChanges();
     expect(TestBed.inject(Router).url).toBe('/die');
-    http.expectOne({ method: 'GET', url: dieListUrl }).flush({ results: [] });
+    http.expectOne({ method: 'GET', url: dieListUrl }).flush({ results: [die] });
+    http.expectOne({ method: 'GET', url: mappingListUrl }).flush({ results: [mapping] });
     fixture.detectChanges();
   });
 
   afterEach(() => {
     http.verify();
+    Swal.close();
     TestBed.inject(PlanningAuthService).endPreview();
   });
-
-  async function openForm(button = '.add-button'): Promise<HTMLDialogElement> {
-    page.querySelector<HTMLButtonElement>(`app-die ${button}`)!.click();
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
-    return page.querySelector<HTMLDialogElement>('app-die dialog')!;
-  }
-
-  function loadOptions(): void {
-    http.expectOne({ method: 'GET', url: groupListUrl }).flush({ results: [
-      { id: 4, name: 'Finishing' }, { id: 5, name: 'Lamination' },
-    ] });
-    http.expectOne({ method: 'GET', url: machineListUrl }).flush({ results: [
-      { id: 9, name: 'A10' }, { id: 12, name: 'A11' }, { id: 13, name: 'B12' },
-    ] });
-    fixture.detectChanges();
-  }
 
   function type(input: HTMLInputElement, value: string): void {
     input.value = value;
     input.dispatchEvent(new Event('input', { bubbles: true }));
-  }
-
-  function key(input: HTMLInputElement, keyName: string): KeyboardEvent {
-    const event = new KeyboardEvent('keydown', { key: keyName, bubbles: true, cancelable: true });
-    input.dispatchEvent(event);
-    return event;
-  }
-
-  async function submitDie(name: string): Promise<void> {
-    const dialog = await openForm();
-    loadOptions();
-    type(dialog.querySelector<HTMLInputElement>('#die-name')!, name);
-    const group = dialog.querySelector<HTMLInputElement>('#die-group')!;
-    type(group, 'Finishing');
-    key(group, 'Enter');
-    const machine = dialog.querySelector<HTMLInputElement>('#die-machine')!;
-    type(machine, 'A11');
-    key(machine, 'Enter');
-    type(dialog.querySelector<HTMLInputElement>('#die-target')!, '100');
-    fixture.detectChanges();
-    dialog.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
-  }
-
-  function closeAlert(): void {
-    Swal.getPopup()?.style.setProperty('animation', 'none');
-    Swal.close();
-  }
-
-  function showDies(results: object[]): void {
-    page.querySelector<HTMLButtonElement>('app-die .list-header button')!.click();
-    http.expectOne({ method: 'GET', url: dieListUrl }).flush({ results });
     fixture.detectChanges();
   }
-
-  it('shows the mapped Groups and Machines in order and handles dies without mappings', () => {
-    page.querySelector<HTMLButtonElement>('app-die .list-header button')!.click();
-    http.expectOne({ method: 'GET', url: dieListUrl }).flush({ results: [
-      {
-        id: 20, name: 'DIE-23', status: 'use',
-        MapDieMachineGroup: [
-          { target: 1200, Group: { id: 4, name: 'Finishing' }, Machine: { id: 9, name: 'A10' } },
-          { target: 0, Group: { id: 5, name: 'Lamination' }, Machine: { id: 12, name: 'A11' } },
-        ],
-      },
-      { id: 21, name: 'DIE-24', status: 'use', MapDieMachineGroup: [] },
-      { id: 22, name: 'DIE-25', status: 'use' },
+  function choose(input: HTMLInputElement, value: string): void {
+    type(input, value);
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    fixture.detectChanges();
+  }
+  function mappingPanel(): void {
+    page.querySelector<HTMLButtonElement>('#mapping-tab')!.click();
+    fixture.detectChanges();
+  }
+  function loadOptions(): void {
+    http.expectOne({ method: 'GET', url: dieListUrl }).flush({ results: [die] });
+    http.expectOne({ method: 'GET', url: groupListUrl }).flush({ results: [
+      { id: 4, name: 'Finishing' }, { id: 5, name: 'Lamination' },
+    ] });
+    http.expectOne({ method: 'GET', url: machineListUrl }).flush({ results: [
+      { id: 9, name: 'A10' }, { id: 12, name: 'A11' },
     ] });
     fixture.detectChanges();
-
-    const headers = page.querySelectorAll('app-die table th');
-    expect(Array.from(headers, header => header.textContent?.trim()).slice(2, 5)).toEqual(['Group', 'Machine', 'Target']);
-    const rows = page.querySelectorAll<HTMLTableRowElement>('app-die tbody tr');
-    expect(Array.from(rows, row => [row.cells[2].textContent?.trim(), row.cells[3].textContent?.trim(), row.cells[4].textContent?.trim()])).toEqual([
-      ['Finishing, Lamination', 'A10, A11', '1,200, 0'],
-      ['—', '—', '—'],
-      ['—', '—', '—'],
-    ]);
-  });
-
-  it('filters the table by name and mapped pairs and clears the filters without reloading', async () => {
-    const finishing = { id: 4, name: 'Finishing' };
-    const lamination = { id: 5, name: 'Lamination' };
-    const a10 = { id: 9, name: 'A10' };
-    const a11 = { id: 12, name: 'A11' };
-    showDies([
-      { id: 20, name: 'DIE-23', MapDieMachineGroup: [
-        { Group: finishing, Machine: a10 }, { Group: lamination, Machine: a11 },
-      ] },
-      { id: 21, name: 'DIE-24', MapDieMachineGroup: [{ Group: lamination, Machine: a10 }] },
-      { id: 22, name: 'Spare die', MapDieMachineGroup: [] },
-      { id: 23, name: 'DIE-25' },
-    ]);
-
-    const filters = page.querySelector('app-die .die-filters')!;
-    const search = filters.querySelector<HTMLInputElement>('input')!;
-    const [group, machine] = Array.from(filters.querySelectorAll('select'));
-    const clear = filters.querySelector<HTMLButtonElement>('button')!;
-    const shownNames = () => Array.from(page.querySelectorAll('app-die tbody td:nth-child(2)'), cell =>
-      cell.textContent?.trim());
-    const choose = (select: HTMLSelectElement, index: number) => {
-      select.selectedIndex = index;
-      select.dispatchEvent(new Event('change', { bubbles: true }));
-      fixture.detectChanges();
-    };
-
-    expect(Array.from(group.options, option => option.text)).toEqual(['ทุก Group', 'Finishing', 'Lamination']);
-    expect(Array.from(machine.options, option => option.text)).toEqual(['ทุก Machine', 'A10', 'A11']);
-    expect(clear.disabled).toBeTrue();
-
-    type(search, '  dIe-2  ');
+  }
+  function openDieForm(edit = false): HTMLDialogElement {
+    const selector = edit ? '#die-panel .edit-button' : '#die-panel .panel-actions .save-button';
+    page.querySelector<HTMLButtonElement>(selector)!.click();
     fixture.detectChanges();
-    expect(shownNames()).toEqual(['DIE-23', 'DIE-24', 'DIE-25']);
-    choose(group, 2);
-    expect(shownNames()).toEqual(['DIE-23', 'DIE-24']);
-    choose(machine, 1);
-    expect(shownNames()).toEqual(['DIE-24']);
-    expect(page.querySelector('app-die .list-header p')?.textContent).toContain('แสดง 1 จาก 4 รายการ');
-
-    type(search, 'DIE-23');
+    return page.querySelector<HTMLDialogElement>('#die-form-title')!.closest('dialog')!;
+  }
+  function openMappingForm(edit = false): HTMLDialogElement {
+    mappingPanel();
+    const selector = edit ? '#mapping-panel .edit-button' : '#mapping-panel .panel-actions .save-button';
+    page.querySelector<HTMLButtonElement>(selector)!.click();
     fixture.detectChanges();
-    expect(page.querySelector('app-die .empty-state')?.textContent).toContain('ไม่พบแม่พิมพ์ตามตัวกรอง');
-
-    clear.click();
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
-    expect(search.value).toBe('');
-    expect(group.selectedIndex).toBe(0);
-    expect(machine.selectedIndex).toBe(0);
-    expect(shownNames()).toEqual(['DIE-23', 'DIE-24', 'Spare die', 'DIE-25']);
-    expect(clear.disabled).toBeTrue();
-    http.expectNone(() => true);
-  });
-
-  it('prefills the edit form and updates the name and existing mapping', async () => {
-    const original = { id: 20, name: 'DIE-23', status: 'use', MapDieMachineGroup: [
-      { id: 31, target: 800, Group: { id: 4, name: 'Finishing' }, Machine: { id: 9, name: 'A10' } },
-    ] };
-    showDies([original]);
-    const dialog = await openForm('.edit-button');
+    const dialog = page.querySelector<HTMLDialogElement>('#mapping-form-title')!.closest('dialog')!;
     loadOptions();
+    return dialog;
+  }
 
-    const name = dialog.querySelector<HTMLInputElement>('#die-name')!;
-    const group = dialog.querySelector<HTMLInputElement>('#die-group')!;
-    const machine = dialog.querySelector<HTMLInputElement>('#die-machine')!;
-    const target = dialog.querySelector<HTMLInputElement>('#die-target')!;
-    expect(dialog.querySelector('h2')?.textContent).toContain('แก้ไขแม่พิมพ์');
-    expect(name.value).toBe('DIE-23');
-    expect(group.value).toBe('Finishing');
-    expect(machine.value).toBe('A10');
-    expect(target.value).toBe('800');
-
-    type(name, '  DIE-24  ');
-    type(group, 'lamina');
-    key(group, 'Enter');
-    type(machine, 'b12');
-    key(machine, 'Enter');
-    type(target, '1200');
+  it('shows separate Die and mapping tables, including multiple criteria for one Die', () => {
+    expect(page.querySelector('#die-panel tbody')?.textContent).toContain('DIE-23');
+    expect(page.querySelector('#die-panel tbody')?.textContent).not.toContain('Finishing');
+    mappingPanel();
+    expect(page.querySelector('#die-panel')).toBeNull();
+    expect(page.querySelector('#mapping-panel tbody')?.textContent).toContain('Finishing');
+    page.querySelector<HTMLButtonElement>('#mapping-panel .panel-actions .secondary-button')!.click();
+    http.expectOne(mappingListUrl).flush({ results: [
+      mapping,
+      { ...mapping, id: 32, groupId: 5, machineId: 12, target: 0,
+        Group: { id: 5, name: 'Lamination' }, Machine: { id: 12, name: 'A11' } },
+    ] });
     fixture.detectChanges();
+    const rows = page.querySelectorAll<HTMLTableRowElement>('#mapping-panel tbody tr');
+    expect(rows.length).toBe(2);
+    expect(rows[0].textContent).toContain('800');
+    expect(rows[1].textContent).toContain('0');
+    expect(rows[1].textContent).toContain('DIE-23');
+
+    type(page.querySelector<HTMLInputElement>('#mapping-panel input[type="search"]')!, 'Lamination');
+    expect(page.querySelectorAll('#mapping-panel tbody tr').length).toBe(1);
+    expect(page.querySelector('#mapping-panel tbody')?.textContent).toContain('A11');
+  });
+
+  it('creates a Die with only its name', () => {
+    const dialog = openDieForm();
+    type(dialog.querySelector<HTMLInputElement>('#die-name')!, '  DIE-24  ');
     dialog.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
-    const update = http.expectOne({ method: 'POST', url: updateUrl });
-    expect(update.request.body).toEqual({ dieId: 20, name: 'DIE-24', groupId: 5, machineId: 13, target: 1200, mappingId: 31 });
-    http.expectNone(createUrl);
-    update.flush({ message: 'update_die_success' });
-    http.expectOne({ method: 'GET', url: dieListUrl }).flush({ results: [{
-      ...original, name: 'DIE-24', MapDieMachineGroup: [
-        { id: 31, target: 1200, Group: { id: 5, name: 'Lamination' }, Machine: { id: 13, name: 'B12' } },
-      ],
-    }] });
+    const request = http.expectOne({ method: 'POST', url: api + '/create' });
+    expect(request.request.body).toEqual({ name: 'DIE-24' });
+    request.flush({ message: 'add_die_success', data: { id: 21, name: 'DIE-24' } });
+    http.expectOne(dieListUrl).flush({ results: [die, { id: 21, name: 'DIE-24', state: 'false', status: 'use' }] });
     fixture.detectChanges();
-
     expect(dialog.open).toBeFalse();
-    const cells = page.querySelectorAll('app-die tbody td');
-    expect(Array.from(cells, cell => cell.textContent?.trim()).slice(1, 5)).toEqual(['DIE-24', 'Lamination', 'B12', '1,200']);
-    expect(Swal.getTitle()?.textContent).toBe('แก้ไขแม่พิมพ์เรียบร้อยแล้ว');
-    closeAlert();
+    expect(page.querySelector('#die-panel tbody')?.textContent).toContain('DIE-24');
+    http.expectNone(mappingListUrl);
   });
 
-  it('requires choosing a mapping and verifies that particular pair after an ambiguous update', async () => {
-    const first = { id: 31, target: 100, Group: { id: 4, name: 'Finishing' }, Machine: { id: 9, name: 'A10' } };
-    const second = { id: 32, target: 200, Group: { id: 5, name: 'Lamination' }, Machine: { id: 12, name: 'A11' } };
-    const die = { id: 20, name: 'DIE-23', status: 'use', MapDieMachineGroup: [first, second] };
-    showDies([die]);
-    const dialog = await openForm('.edit-button');
-    loadOptions();
-
-    const submit = dialog.querySelector<HTMLButtonElement>('button[type="submit"]')!;
-    const select = dialog.querySelector<HTMLSelectElement>('#die-mapping')!;
-    const machine = dialog.querySelector<HTMLInputElement>('#die-machine')!;
-    const target = dialog.querySelector<HTMLInputElement>('#die-target')!;
-    expect(submit.disabled).toBeTrue();
-    expect(machine.disabled).toBeTrue();
-    expect(target.disabled).toBeTrue();
-    select.selectedIndex = 2;
-    select.dispatchEvent(new Event('change', { bubbles: true }));
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
-    expect(machine.value).toBe('A11');
-    expect(target.value).toBe('200');
-
-    type(machine, 'A10');
-    key(machine, 'Enter');
-    type(target, '250');
-    fixture.detectChanges();
-    submit.click();
-    const update = http.expectOne({ method: 'POST', url: updateUrl });
-    expect(update.request.body).toEqual({ dieId: 20, name: 'DIE-23', groupId: 5, machineId: 9, target: 250, mappingId: 32 });
-    update.flush({ error: 'response failed' }, { status: 500, statusText: 'Internal Server Error' });
-    http.expectOne({ method: 'GET', url: dieListUrl }).flush({ results: [{
-      ...die, MapDieMachineGroup: [{ ...first, Group: second.Group }, second],
-    }] });
-    fixture.detectChanges();
-    expect(Swal.getTitle()?.textContent).toBe('ยังยืนยันผลการบันทึกไม่ได้');
-    http.expectNone(updateUrl);
-    closeAlert();
-  });
-
-  it('updates a die without an existing mapping using the newly selected pair', async () => {
-    const die = { id: 20, name: 'DIE-23', status: 'use', MapDieMachineGroup: [] };
-    showDies([die]);
-    const dialog = await openForm('.edit-button');
-    loadOptions();
-
-    const group = dialog.querySelector<HTMLInputElement>('#die-group')!;
-    const machine = dialog.querySelector<HTMLInputElement>('#die-machine')!;
-    expect(group.value).toBe('');
-    expect(machine.value).toBe('');
-    type(group, 'Finishing');
-    key(group, 'Enter');
-    type(machine, 'A10');
-    key(machine, 'Enter');
-    type(dialog.querySelector<HTMLInputElement>('#die-target')!, '0');
-    fixture.detectChanges();
-    dialog.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
-    const update = http.expectOne({ method: 'POST', url: updateUrl });
-    expect(update.request.body).toEqual({ dieId: 20, name: 'DIE-23', groupId: 4, machineId: 9, target: 0 });
-    update.flush({ message: 'update_die_success' });
-    http.expectOne({ method: 'GET', url: dieListUrl }).flush({ results: [{
-      ...die, MapDieMachineGroup: [{ id: 31, target: 0, Group: { id: 4, name: 'Finishing' }, Machine: { id: 9, name: 'A10' } }],
-    }] });
-    fixture.detectChanges();
-    expect(page.querySelector('app-die tbody')?.textContent).toContain('Finishing');
-    expect(page.querySelector('app-die tbody tr td:nth-child(5)')?.textContent?.trim()).toBe('0');
-    closeAlert();
-  });
-
-  it('filters both lists, saves the chosen IDs and refreshes the table', async () => {
-    const dialog = await openForm();
-    loadOptions();
-
-    type(dialog.querySelector<HTMLInputElement>('#die-name')!, '  DIE-23  ');
-    const group = dialog.querySelector<HTMLInputElement>('#die-group')!;
-    group.focus();
-    type(group, 'IsH');
-    fixture.detectChanges();
-    const groupOptions = dialog.querySelectorAll<HTMLElement>('#die-group-options [role="option"]');
-    expect(Array.from(groupOptions, option => option.textContent?.trim())).toEqual(['Finishing']);
-    groupOptions[0].click();
-    expect(group.value).toBe('Finishing');
-
-    const machine = dialog.querySelector<HTMLInputElement>('#die-machine')!;
-    machine.focus();
-    type(machine, 'a1');
-    fixture.detectChanges();
-    const machineOptions = dialog.querySelectorAll('#die-machine-options [role="option"]');
-    expect(Array.from(machineOptions, option => option.textContent?.trim())).toEqual(['A10', 'A11']);
-    key(machine, 'ArrowDown');
-    key(machine, 'ArrowDown');
-    key(machine, 'Enter');
-    fixture.detectChanges();
-    expect(machine.value).toBe('A11');
-    expect(dialog.querySelector('#die-machine-options')).toBeNull();
-    http.expectNone(createUrl);
-
-    const target = dialog.querySelector<HTMLInputElement>('#die-target')!;
-    const submit = dialog.querySelector<HTMLButtonElement>('button[type="submit"]')!;
-    expect(submit.disabled).toBeTrue();
-    type(target, '-1');
-    fixture.detectChanges();
-    expect(submit.disabled).toBeTrue();
-    type(target, '500');
-    fixture.detectChanges();
-    expect(submit.disabled).toBeFalse();
-    submit.click();
-    const create = http.expectOne({ method: 'POST', url: createUrl });
-    expect(create.request.body).toEqual({ name: 'DIE-23', groupId: 4, machineId: 12, target: 500 });
-    const die = { id: 20, name: 'DIE-23', status: 'use' };
-    create.flush({ message: 'create_die_success', data: { die } });
-    http.expectOne({ method: 'GET', url: dieListUrl }).flush({ results: [{ ...die, MapDieMachineGroup: [
-      { id: 31, target: 500, Group: { id: 4, name: 'Finishing' }, Machine: { id: 12, name: 'A11' } },
-    ] }] });
-    fixture.detectChanges();
-
-    expect(dialog.open).toBeFalse();
-    expect(page.querySelector('app-die tbody')?.textContent).toContain('DIE-23');
-    expect(page.querySelector('app-die tbody tr td:nth-child(5)')?.textContent?.trim()).toBe('500');
-    expect(Swal.getTitle()?.textContent).toBe('เพิ่มแม่พิมพ์เรียบร้อยแล้ว');
-    closeAlert();
-  });
-
-  it('confirms the die is listed after an ambiguous create response without posting again', async () => {
-    await submitDie('Die1');
-    http.expectOne({ method: 'POST', url: createUrl }).flush({ error: 'response failed' }, {
-      status: 500, statusText: 'Internal Server Error',
-    });
-    const list = http.expectOne({ method: 'GET', url: dieListUrl });
-    fixture.detectChanges();
-    expect(page.querySelector('app-die .notice.warning')?.textContent).toContain('กำลังตรวจสอบ');
-
-    list.flush({ results: [{ id: 21, name: 'Die1', status: 'use' }] });
-    fixture.detectChanges();
-    expect(Swal.getTitle()?.textContent).toBe('พบแม่พิมพ์ในรายการแล้ว');
-    expect(Swal.getIcon()?.classList).toContain('swal2-success');
-    expect(page.querySelector('app-die tbody')?.textContent).toContain('Die1');
-    http.expectNone(createUrl);
-    closeAlert();
-  });
-
-  it('warns when the list cannot verify an ambiguous create response', async () => {
-    page.querySelector<HTMLButtonElement>('app-die .list-header button')!.click();
-    http.expectOne({ method: 'GET', url: dieListUrl }).flush({ results: [{ id: 21, name: 'Die1', status: 'use' }] });
-    fixture.detectChanges();
-
-    await submitDie('Die1');
-    http.expectOne({ method: 'POST', url: createUrl }).error(new ProgressEvent('error'));
-    http.expectOne({ method: 'GET', url: dieListUrl }).flush({ error: 'unavailable' }, {
-      status: 503, statusText: 'Service Unavailable',
-    });
-    fixture.detectChanges();
-    expect(Swal.getTitle()?.textContent).toBe('ยังยืนยันผลการบันทึกไม่ได้');
-    expect(Swal.getHtmlContainer()?.textContent).toContain('โหลดรายการเพื่อตรวจสอบไม่สำเร็จ');
-    http.expectNone(createUrl);
-    closeAlert();
-  });
-
-  it('clears unmatched text on blur and on Enter and prevents saving it', async () => {
-    const dialog = await openForm();
-    loadOptions();
+  it('updates only the Die name and refreshes mapping names', () => {
+    const dialog = openDieForm(true);
     type(dialog.querySelector<HTMLInputElement>('#die-name')!, 'DIE-24');
-
-    const group = dialog.querySelector<HTMLInputElement>('#die-group')!;
-    group.focus();
-    type(group, 'lamina');
-    key(group, 'Enter');
+    dialog.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
+    const request = http.expectOne({ method: 'POST', url: api + '/update' });
+    expect(request.request.body).toEqual({ dieId: 20, name: 'DIE-24' });
+    request.flush({ message: 'update_die_success' });
+    http.expectOne(dieListUrl).flush({ results: [{ ...die, name: 'DIE-24' }] });
+    http.expectOne(mappingListUrl).flush({ results: [{ ...mapping, Die: { id: 20, name: 'DIE-24' } }] });
     fixture.detectChanges();
-    expect(group.value).toBe('Lamination');
-
-    group.focus();
-    type(group, 'missing group');
-    fixture.detectChanges();
-    expect(dialog.querySelector('#die-group-options')).toBeNull();
-    group.dispatchEvent(new FocusEvent('blur'));
-    fixture.detectChanges();
-    expect(group.value).toBe('');
-
-    const machine = dialog.querySelector<HTMLInputElement>('#die-machine')!;
-    machine.focus();
-    type(machine, 'missing machine');
-    expect(key(machine, 'Enter').defaultPrevented).toBeTrue();
-    fixture.detectChanges();
-    expect(machine.value).toBe('');
-    expect(dialog.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).toBeTrue();
-    http.expectNone(createUrl);
+    mappingPanel();
+    expect(page.querySelector('#mapping-panel tbody')?.textContent).toContain('DIE-24');
   });
 
-  it('keeps saving disabled when an option request fails and supports retrying', async () => {
-    const dialog = await openForm();
-    const groups = http.expectOne(groupListUrl);
-    http.expectOne(machineListUrl).flush({ results: [{ id: 5, name: 'A05' }] });
-    groups.flush({ error: 'unavailable' }, { status: 500, statusText: 'Server Error' });
+  it('creates a mapping with a chosen Die, Group, Machine and zero Target', () => {
+    const dialog = openMappingForm();
+    choose(dialog.querySelector<HTMLInputElement>('#map-die')!, 'DIE-23');
+    choose(dialog.querySelector<HTMLInputElement>('#map-group')!, 'Finishing');
+    choose(dialog.querySelector<HTMLInputElement>('#map-machine')!, 'A11');
+    type(dialog.querySelector<HTMLInputElement>('#map-target')!, '0');
+    dialog.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
+    const request = http.expectOne({ method: 'POST', url: api + '/mapDieMachineGroup' });
+    expect(request.request.body).toEqual({ dieId: 20, groupId: 4, machineId: 12, target: 0 });
+    request.flush({ message: 'create_mapDieMachineGroup_success' });
+    http.expectOne(mappingListUrl).flush({ results: [mapping] });
     fixture.detectChanges();
+    expect(dialog.open).toBeFalse();
+    http.expectNone(api + '/create');
+  });
 
-    expect(dialog.querySelector('[role="alert"]')?.textContent).toContain('โหลดรายการ');
-    expect(dialog.querySelector<HTMLInputElement>('#die-group')!.disabled).toBeTrue();
-    expect(dialog.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).toBeTrue();
-    dialog.querySelector<HTMLButtonElement>('form > .secondary-button')!.click();
-    loadOptions();
-    expect(dialog.querySelector<HTMLInputElement>('#die-group')!.disabled).toBeFalse();
-    expect(dialog.querySelector<HTMLInputElement>('#die-machine')!.disabled).toBeFalse();
+  it('edits one mapping without changing its Die or another mapping', async () => {
+    const dialog = openMappingForm(true);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(dialog.querySelector('#map-die')).toBeNull();
+    expect(dialog.querySelector('.locked-die')?.textContent).toContain('DIE-23');
+    expect(dialog.querySelector<HTMLInputElement>('#map-target')?.value).toBe('800');
+    choose(dialog.querySelector<HTMLInputElement>('#map-group')!, 'Lamination');
+    choose(dialog.querySelector<HTMLInputElement>('#map-machine')!, 'A11');
+    type(dialog.querySelector<HTMLInputElement>('#map-target')!, '1200');
+    dialog.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
+    const request = http.expectOne({ method: 'POST', url: api + '/updateMapDieMachineGroup' });
+    expect(request.request.body).toEqual({ mappingId: 31, groupId: 5, machineId: 12, target: 1200 });
+    request.flush({ message: 'update_mapDieMachineGroup_success' });
+    http.expectOne(mappingListUrl).flush({ results: [
+      { ...mapping, groupId: 5, machineId: 12, target: 1200,
+        Group: { id: 5, name: 'Lamination' }, Machine: { id: 12, name: 'A11' } },
+    ] });
+    fixture.detectChanges();
+    expect(page.querySelector('#mapping-panel tbody')?.textContent).toContain('1,200');
+    http.expectNone(api + '/update');
+  });
+
+  it('keeps the mapping form open for a duplicate and does not retry an uncertain save', () => {
+    const dialog = openMappingForm(true);
+    dialog.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
+    http.expectOne(api + '/updateMapDieMachineGroup').flush(
+      { message: 'map_dieMachineGroup_already' }, { status: 400, statusText: 'Bad Request' },
+    );
+    fixture.detectChanges();
+    expect(dialog.open).toBeTrue();
+    expect(dialog.querySelector('[role="alert"]')?.textContent).toContain('มีการจับคู่');
+
+    dialog.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
+    http.expectOne(api + '/updateMapDieMachineGroup').flush(
+      { error: 'unavailable' }, { status: 500, statusText: 'Server Error' },
+    );
+    http.expectOne(mappingListUrl).flush({ results: [mapping] });
+    fixture.detectChanges();
+    expect(dialog.open).toBeFalse();
+    expect(page.querySelector('#mapping-panel .notice')?.textContent).toContain('ยังยืนยัน');
+    http.expectNone(api + '/updateMapDieMachineGroup');
   });
 });

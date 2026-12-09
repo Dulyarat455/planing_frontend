@@ -28,22 +28,23 @@
 .whiteboard-table thead th:nth-child(11){width:6%}
 .whiteboard-table thead th:nth-child(12){width:5%}
 .whiteboard-table thead th:nth-child(13){width:3%}
-.whiteboard-table.show-extra-standby{min-width:2300px}
+.whiteboard-table.show-extra-standby{min-width:2600px}
 .whiteboard-table.show-extra-standby thead th:nth-child(1){width:8%}
 .whiteboard-table.show-extra-standby thead th:nth-child(2){width:7%}
 .whiteboard-table.show-extra-standby thead th:nth-child(3){width:3.5%}
-.whiteboard-table.show-extra-standby thead th:nth-child(4){width:9%}
+.whiteboard-table.show-extra-standby thead th:nth-child(4){width:8%}
 .whiteboard-table.show-extra-standby thead th:nth-child(5){width:7%}
 .whiteboard-table.show-extra-standby thead th:nth-child(6){width:5%}
 .whiteboard-table.show-extra-standby thead th:nth-child(7){width:8%}
-.whiteboard-table.show-extra-standby thead th:nth-child(8){width:9%}
+.whiteboard-table.show-extra-standby thead th:nth-child(8){width:8%}
 .whiteboard-table.show-extra-standby thead th:nth-child(9){width:4.5%}
-.whiteboard-table.show-extra-standby thead th:nth-child(10){width:9%}
+.whiteboard-table.show-extra-standby thead th:nth-child(10){width:8%}
 .whiteboard-table.show-extra-standby thead th:nth-child(11){width:4.5%}
 .whiteboard-table.show-extra-standby thead th:nth-child(12){width:4.5%}
-.whiteboard-table.show-extra-standby thead th:nth-child(13){width:9%}
-.whiteboard-table.show-extra-standby thead th:nth-child(14){width:9%}
-.whiteboard-table.show-extra-standby thead th:nth-child(15){width:3%}
+.whiteboard-table.show-extra-standby thead th:nth-child(13){width:7%}
+.whiteboard-table.show-extra-standby thead th:nth-child(14){width:7%}
+.whiteboard-table.show-extra-standby thead th:nth-child(15){width:7%}
+.whiteboard-table.show-extra-standby thead th:nth-child(16){width:3%}
 .show-extra-standby .extra-standby>span,.show-extra-standby .extra-standby .job-picker{animation:extra-standby-in .22s ease-out both}
 @keyframes extra-standby-in{from{opacity:0;transform:translateX(12px)}to{opacity:1;transform:translateX(0)}}
 @media(prefers-reduced-motion:reduce){.show-extra-standby .extra-standby>span,.show-extra-standby .extra-standby .job-picker{animation:none}}

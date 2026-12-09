@@ -164,9 +164,9 @@
           }
           <button type="button" class="extra-standby-button" [class.is-open]="showExtraStandby"
             [attr.aria-expanded]="showExtraStandby" aria-controls="machine-planning-table"
-            [attr.aria-label]="showExtraStandby ? 'ซ่อน STAND BY 3 และ 4' : 'แสดง STAND BY 3 และ 4'"
+            [attr.aria-label]="showExtraStandby ? 'ซ่อน STAND BY 3 ถึง 5' : 'แสดง STAND BY 3 ถึง 5'"
             (click)="showExtraStandby = !showExtraStandby">
-            <i class="fas fa-layer-group" aria-hidden="true"></i><span>STAND BY 3–4</span>
+            <i class="fas fa-layer-group" aria-hidden="true"></i><span>STAND BY 3–5</span>
             <i class="fas" [class.fa-chevron-left]="showExtraStandby" [class.fa-chevron-right]="!showExtraStandby" aria-hidden="true"></i>
           </button>
           <span class="count">{{ visiblePlans.length }} เครื่อง</span
@@ -236,6 +236,7 @@
               @if (showExtraStandby) {
                 <th class="extra-standby"><span>STAND BY 3</span></th>
                 <th class="extra-standby"><span>STAND BY 4</span></th>
+                <th class="extra-standby"><span>STAND BY 5</span></th>
               }
               <th class="delete-column">ลบ</th>
             </tr>
@@ -590,6 +591,17 @@
                     <span class="job-value" [class.is-empty]="!plan.standby4" aria-hidden="true"><span>{{ plan.standby4 || "-" }}</span></span>
                   </div>
                 </td>
+                <td class="extra-standby">
+                  <div class="job-picker">
+                    <select class="sorting-select job-select" [class.is-empty]="!plan.standby5"
+                      (change)="setJob(plan, 'standby5', $any($event.target).value)" [disabled]="!canEdit"
+                      [attr.aria-label]="'Stand By 5 เครื่อง ' + plan.machine" [title]="plan.standby5">
+                      <option value="" [selected]="!plan.standby5">-</option>
+                      @for (job of jobOptions; track job) { <option [value]="job" [selected]="job === plan.standby5">{{ job }}</option> }
+                    </select>
+                    <span class="job-value" [class.is-empty]="!plan.standby5" aria-hidden="true"><span>{{ plan.standby5 || "-" }}</span></span>
+                  </div>
+                </td>
               }
               <td class="delete-column">
                 <button type="button" class="delete-plan-button" disabled
@@ -599,7 +611,7 @@
             </tr>
             } @if(visiblePlans.length===0){
             <tr>
-              <td [attr.colspan]="showExtraStandby ? 15 : 13" class="empty">ไม่พบข้อมูลที่ตรงกับการค้นหา</td>
+              <td [attr.colspan]="showExtraStandby ? 16 : 13" class="empty">ไม่พบข้อมูลที่ตรงกับการค้นหา</td>
             </tr>
             }
           </tbody>

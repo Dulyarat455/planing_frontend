@@ -16,13 +16,13 @@ type TaskValues = Record<TaskField, string>;
 interface TaskColumn { key: TaskField; label: string; }
 interface TaskGroup { type: TaskType; title: string; subtitle: string; columns: TaskColumn[]; }
 type CellField = 'speed' | 'targetSpeed' | 'qc' | 'sorting1' | 'sorting2' | 'balance' | 'status';
-type JobField = 'stamping' | 'standby1' | 'standby2' | 'standby3' | 'standby4';
+type JobField = 'stamping' | 'standby1' | 'standby2' | 'standby3' | 'standby4' | 'standby5';
 type SortingField = 'sorting1' | 'sorting2';
 type SortingValue = 'Sort' | 'No Sort';
 type DieCompValue = '' | 'Over' | 'Alarm';
 interface Plan {
   machine: string; urgent: number | null; stamping: string; dieComp: DieCompValue; speed: number | null; targetSpeed: number | null;
-  qc: string; standby1: string; sorting1: SortingValue; standby2: string; sorting2: SortingValue; standby3: string; standby4: string;
+  qc: string; standby1: string; sorting1: SortingValue; standby2: string; sorting2: SortingValue; standby3: string; standby4: string; standby5: string;
   balance: string; dieShotAlarm: number | null; status: Status; note: string;
 }
 interface Task { id: number; type: TaskType; values: TaskValues; }
@@ -72,7 +72,7 @@ const rows: [string, string, number | null, number | null, string, string, strin
   ['C13','',null,null,'','','','','noLoad']
 ];
 const initialPlans: Plan[] = rows.map(([machine,stamping,speed,targetSpeed,qc,standby1,standby2,balance,status]) =>
-  ({machine,urgent:null,stamping,dieComp:'',speed,targetSpeed,qc,standby1,sorting1: standby1 ? 'No Sort' : 'Sort',standby2,sorting2: standby2 ? 'No Sort' : 'Sort',standby3:'',standby4:'',balance,dieShotAlarm:null,status,note:''}));
+  ({machine,urgent:null,stamping,dieComp:'',speed,targetSpeed,qc,standby1,sorting1: standby1 ? 'No Sort' : 'Sort',standby2,sorting2: standby2 ? 'No Sort' : 'Sort',standby3:'',standby4:'',standby5:'',balance,dieShotAlarm:null,status,note:''}));
 const initialTasks: Task[] = [
   {id:1,type:'request',values:{...blankTaskValues(),date:'24/11',machine:'A12',dieNo:'1923-754 / 2617-745',material:'Sx 150'}},
   {id:2,type:'newDie',values:{...blankTaskValues(),dieNo:'1940-9005',partNo:'1940-9004',approve:'Wait',waitSale:'Wait'}},
@@ -147,7 +147,7 @@ export class PlanningBoardComponent implements OnDestroy {
     this.machineOptions = [...new Set([...initialPlans,...this.plans,...this.archivedPlans].map(plan => plan.machine))]
       .sort((a,b) => a.localeCompare(b,undefined,{numeric:true}));
     this.jobOptions = [...new Set([...initialPlans,...this.plans,...this.archivedPlans]
-      .flatMap(plan => [plan.stamping,plan.standby1,plan.standby2,plan.standby3,plan.standby4])
+      .flatMap(plan => [plan.stamping,plan.standby1,plan.standby2,plan.standby3,plan.standby4,plan.standby5])
       .filter((value):value is string => typeof value === 'string' && value.length > 0))]
       .sort((a,b) => a.localeCompare(b,undefined,{numeric:true}));
     this.http.get<{results:{name:string}[]}>(machineListApi).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
@@ -189,7 +189,7 @@ export class PlanningBoardComponent implements OnDestroy {
     const q = this.search.trim().toLowerCase();
     return this.plans.filter(p => (this.group === 'all' || p.machine.startsWith(this.group)) &&
       (this.statusFilter === 'all' || p.status === this.statusFilter) &&
-      (!q || [p.machine,p.stamping,p.standby1,p.standby2,p.standby3,p.standby4,p.note].some(v => v.toLowerCase().includes(q))));
+      (!q || [p.machine,p.stamping,p.standby1,p.standby2,p.standby3,p.standby4,p.standby5,p.note].some(v => v.toLowerCase().includes(q))));
   }
   get canEdit(): boolean { return !!this.auth.getCurrentUser(); }
   private refreshUrgencyIndex():void {
@@ -203,7 +203,7 @@ export class PlanningBoardComponent implements OnDestroy {
   columnsFor(type:TaskType):TaskColumn[] { return this.taskGroups.find(group=>group.type===type)?.columns ?? []; }
   statusLabel(status:Status):string { return statusOptions.find(option=>option.value===status)?.label ?? status; }
   fieldLabel(field:CellField|JobField):string {
-    return {stamping:'Stamping',speed:'Speed (SPM)',targetSpeed:'Target speed (SPM)',qc:'QC',standby1:'Stand By 1',sorting1:'Sort 1',standby2:'Stand By 2',sorting2:'Sort 2',standby3:'Stand By 3',standby4:'Stand By 4',balance:'Balance',status:'Status'}[field];
+    return {stamping:'Stamping',speed:'Speed (SPM)',targetSpeed:'Target speed (SPM)',qc:'QC',standby1:'Stand By 1',sorting1:'Sort 1',standby2:'Stand By 2',sorting2:'Sort 2',standby3:'Stand By 3',standby4:'Stand By 4',standby5:'Stand By 5',balance:'Balance',status:'Status'}[field];
   }
   machineInUse(machine:string, current:Plan):boolean {
     return this.plans.some(plan => plan !== current && plan.machine === machine);
@@ -214,7 +214,7 @@ export class PlanningBoardComponent implements OnDestroy {
     const archived = this.archivedPlans.find(item => item.machine === machine);
     this.archivedPlans = this.archivedPlans.filter(item => item.machine !== machine && item.machine !== previous);
     this.archivedPlans.push({...plan});
-    if (archived) Object.assign(plan,archived,{standby3:archived.standby3 ?? '',standby4:archived.standby4 ?? ''});
+    if (archived) Object.assign(plan,archived,{standby3:archived.standby3 ?? '',standby4:archived.standby4 ?? '',standby5:archived.standby5 ?? ''});
     plan.machine = machine;
     if (this.activeCell?.machine === previous) this.activeCell = null;
     this.persist();

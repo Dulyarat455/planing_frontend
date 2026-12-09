@@ -1,0 +1,26 @@
+
+> app@0.0.0 start
+> ng serve
+
+> Building...
+√ Building...
+Initial chunk files | Names         |  Raw size
+main.js             | main          | 629.58 kB | 
+polyfills.js        | polyfills     |  90.23 kB | 
+styles.css          | styles        |  72.54 kB | 
+
+                    | Initial total | 792.35 kB
+
+Application bundle generation complete. [11.373 seconds]
+
+Watch mode enabled. Watching for file changes...
+NOTE: Raw file sizes do not reflect development server per-request transformations.
+  ➜  Local:   http://localhost:4200/
+> Changes detected. Rebuilding...
+√ Changes detected. Rebuilding...
+Initial chunk files | Names |  Raw size
+main.js             | main  | 630.74 kB | 
+
+Application bundle generation complete. [9.614 seconds]
+
+Page reload sent to client(s).
