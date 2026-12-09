@@ -18,6 +18,84 @@
       </div>
     </header>
 
+    <section class="list-card master-import" aria-labelledby="master-import-title">
+      <div class="master-import-heading">
+        <div>
+          <p class="panel-kicker">EXCEL MASTER</p>
+          <h2 id="master-import-title">นำเข้า Master Boad Planning</h2>
+          <p>เพิ่ม Machine และ Die ที่ยังไม่มี แล้วสร้างหรืออัปเดต Target ของคู่ Die / Machine / Group โดยลบช่องว่างทั้งหมดใน MODEL DIE</p>
+        </div>
+        <div class="master-import-actions">
+          <label for="master-file">ไฟล์ Excel (.xlsx)</label>
+          <input #masterFileInput id="master-file" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            (change)="selectMasterFile(masterFileInput)" [disabled]="isCheckingMaster || isSaving" />
+          <button type="button" class="secondary-button" (click)="previewMaster()"
+            [disabled]="!selectedMasterFile || isCheckingMaster || isSaving">
+            {{ isCheckingMaster ? 'กำลังตรวจไฟล์...' : 'ตรวจไฟล์' }}
+          </button>
+        </div>
+      </div>
+      @if (masterError) { <p class="notice error" role="alert">{{ masterError }}</p> }
+      @if (masterFeedback) { <p class="notice" role="status">{{ masterFeedback }}</p> }
+      @if (masterPreview; as preview) {
+        <div class="master-preview" role="status">
+          <p><strong>ตรวจไฟล์แล้ว:</strong> Mater {{ preview.rows.mater }} แถว, Machine {{ preview.rows.machine }} แถว</p>
+          <p>จะเพิ่ม Machine {{ preview.summary.machines.created }}, Die {{ preview.summary.dies.created }}, ปรับชื่อ Die {{ preview.summary.dies.normalized }},
+            คู่จับงาน {{ preview.summary.mappings.created }} และอัปเดต Target {{ preview.summary.mappings.updated }} รายการ</p>
+          @if (preview.conflictCount) {
+            <p class="master-conflict-title">พบคู่จับงานซ้ำที่ SPM ต่างกัน {{ preview.conflictCount }} รายการ โดยใช้ค่าจากแถวหลัง:</p>
+            <ul>
+              @for (conflict of preview.conflicts; track $index) {
+                <li>{{ conflict.group }} / {{ conflict.die }} / {{ conflict.machine }}:
+                  แถว {{ conflict.firstRow }} = {{ conflict.previousTarget }},
+                  แถว {{ conflict.lastRow }} = {{ conflict.target }}</li>
+              }
+            </ul>
+          }
+          <button type="button" class="save-button" (click)="importMaster(masterFileInput)" [disabled]="isSaving || isCheckingMaster">
+            {{ isSaving ? 'กำลังนำเข้า...' : 'ยืนยันนำเข้า Master' }}
+          </button>
+        </div>
+      }
+    </section>
+
+    <section class="list-card master-clear" aria-labelledby="master-clear-title">
+      <div class="master-clear-heading">
+        <div>
+          <p class="panel-kicker">MASTER DATA</p>
+          <h2 id="master-clear-title">ล้างข้อมูล Machine / Die / คู่จับงาน</h2>
+          <p>ตรวจจำนวนข้อมูลก่อน แล้วจึงยืนยันการลบทั้งหมด</p>
+        </div>
+        <button type="button" class="secondary-button" (click)="loadClearPreview()"
+          [disabled]="isSaving || isCheckingMaster || isLoadingClearPreview">
+          {{ isLoadingClearPreview ? 'กำลังตรวจจำนวน...' : 'ตรวจจำนวนก่อนล้าง' }}
+        </button>
+      </div>
+      @if (clearError) { <p class="notice error" role="alert">{{ clearError }}</p> }
+      @if (clearFeedback) { <p class="notice" role="status">{{ clearFeedback }}</p> }
+      @if (clearPreview; as preview) {
+        <div class="master-clear-preview" role="status">
+          <p>Machine <strong>{{ preview.counts.machines }}</strong> รายการ ·
+            Die <strong>{{ preview.counts.dies }}</strong> รายการ ·
+            คู่จับงาน <strong>{{ preview.counts.mappings }}</strong> รายการ</p>
+          @if (preview.blockers.length) {
+            <p class="clear-blocked">ยังล้างไม่ได้ เพราะมีข้อมูลในตารางอื่นอ้างอิง:</p>
+            <ul>
+              @for (blocker of preview.blockers; track blocker.model) {
+                <li>{{ blocker.model }} {{ blocker.count }} รายการ</li>
+              }
+            </ul>
+          } @else {
+            <button type="button" class="danger-button" (click)="clearMaster(masterFileInput)"
+              [disabled]="isSaving || isCheckingMaster || isLoadingClearPreview ||
+                !(preview.counts.machines + preview.counts.dies + preview.counts.mappings)">
+              ล้างข้อมูลทั้ง 3 model
+            </button>
+          }
+        </div>
+      }
+    </section>
+
     <nav class="die-panel-tabs" role="tablist" aria-label="เมนูจัดการแม่พิมพ์">
       <button type="button" role="tab" id="die-tab" aria-controls="die-panel"
         [attr.aria-selected]="activePanel === 'die'" [class.active]="activePanel === 'die'"
