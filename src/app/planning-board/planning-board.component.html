@@ -6,7 +6,7 @@
       <p>ภาพรวมแผนการผลิตและสถานะเครื่องจักรจากบอร์ดหน้างาน</p>
     </div>
     <div class="heading-actions">
-      <span class="demo"><i class="fas fa-flask"></i> Mockup data</span
+      <span class="demo"><i class="fas fa-info-circle"></i> {{ boardApiActive ? 'งานรอและผลผลิตเก็บในเบราว์เซอร์' : 'รอข้อมูลแผนเครื่องจักร' }}</span
       >@if(canEdit){<button class="btn secondary" type="button" (click)="openMetrics()">
         <i class="fas fa-pen"></i> แก้ไขผลการผลิต
       </button>
@@ -162,6 +162,16 @@
           @if (isBoardFullscreen && fullscreenPanel === 'board') {
             <ng-container [ngTemplateOutlet]="fullscreenPanelMenu" [ngTemplateOutletContext]="{ menuId: 'board-panel-menu' }" />
           }
+          @if (canEdit && boardApiActive) {
+            <select class="sorting-select" [(ngModel)]="newMachineId" aria-label="เลือกเครื่องจักรเพื่อเพิ่มแผน">
+              <option [ngValue]="0">เลือกเครื่องจักร</option>
+              @for (machine of availableMachines; track machine.id) { <option [ngValue]="machine.id">{{ machine.name }}</option> }
+            </select>
+            <button type="button" class="btn secondary" [disabled]="!newMachineId || isBoardBusy || isBoardLoading" (click)="createBoard()">เพิ่มเครื่อง</button>
+          }
+          @if (activeGroupId) {
+            <button type="button" class="btn secondary" [disabled]="isBoardLoading || isBoardBusy" (click)="loadBoard()" aria-label="โหลดแผนเครื่องจักรใหม่">รีเฟรช</button>
+          }
           <button type="button" class="extra-standby-button" [class.is-open]="showExtraStandby"
             [attr.aria-expanded]="showExtraStandby" aria-controls="machine-planning-table"
             [attr.aria-label]="showExtraStandby ? 'ซ่อน STAND BY 3 ถึง 5' : 'แสดง STAND BY 3 ถึง 5'"
@@ -198,6 +208,14 @@
         >
       </div>
       <div class="filters">
+        @if (!canEdit) {
+          <select [value]="selectedGuestGroupId" (change)="selectGuestGroup($any($event.target).value)" aria-label="เลือก Group เพื่อดูแผน">
+            <option value="0">เลือก Group</option>
+            @for (item of guestGroups; track item.id) { <option [value]="item.id">{{ item.name }}</option> }
+          </select>
+        } @else if (activeGroupName) {
+          <span>Group: {{ activeGroupName }}</span>
+        }
         <label class="search"
           ><i class="fas fa-search"></i
           ><input
@@ -205,8 +223,8 @@
             [(ngModel)]="search"
             placeholder="ค้นหาเครื่องจักรหรือรหัสงาน..."
             aria-label="ค้นหาเครื่องจักรหรือรหัสงาน" /></label
-        ><select [(ngModel)]="group" aria-label="กลุ่มเครื่องจักร">
-          <option value="all">ทุกกลุ่มเครื่อง</option>
+        ><select [(ngModel)]="group" aria-label="โซนเครื่องจักร">
+          <option value="all">ทุกโซนเครื่อง</option>
           <option value="A">กลุ่ม A</option>
           <option value="B">กลุ่ม B</option>
           <option value="C">กลุ่ม C</option></select
@@ -217,7 +235,9 @@
           }
         </select>
       </div>
-      <div class="table-wrap">
+      @if (boardLoadError) { <p role="alert">{{ boardLoadError }}</p> }
+      @if (boardSaveError) { <p role="alert">{{ boardSaveError }}</p> }
+      <div class="table-wrap" [attr.aria-busy]="isBoardLoading || isBoardBusy" [attr.inert]="isBoardLoading || isBoardBusy ? '' : null">
         <table id="machine-planning-table" class="whiteboard-table" [class.show-extra-standby]="showExtraStandby">
           <thead>
             <tr>
@@ -421,14 +441,13 @@
                   class="urgent-select"
                   [class.is-urgent]="plan.urgent !== null && plan.urgent <= 5"
                   [class.is-normal]="plan.urgent !== null && plan.urgent > 5"
-                  [value]="plan.urgent ?? ''"
                   (change)="setUrgency(plan, $any($event.target).value)"
                   [disabled]="!canEdit"
                   [attr.aria-label]="'ลำดับความสำคัญเครื่อง ' + plan.machine"
                 >
-                  <option value="">—</option>
+                  <option value="" [selected]="plan.urgent === null">—</option>
                   @for(rank of urgencyOptions; track rank){
-                  <option [value]="rank">{{ rank }}</option>
+                  <option [value]="rank" [selected]="plan.urgent === rank">{{ rank }}</option>
                   }
                 </select>
               </td>
@@ -611,7 +630,7 @@
             </tr>
             } @if(visiblePlans.length===0){
             <tr>
-              <td [attr.colspan]="showExtraStandby ? 16 : 13" class="empty">ไม่พบข้อมูลที่ตรงกับการค้นหา</td>
+              <td [attr.colspan]="showExtraStandby ? 16 : 13" class="empty">{{ isBoardLoading ? 'กำลังโหลดแผนเครื่องจักร…' : activeGroupId ? 'ไม่มีแผนเครื่องจักรใน Group นี้' : 'เลือก Group เพื่อดูแผนเครื่องจักร' }}</td>
             </tr>
             }
           </tbody>
@@ -622,7 +641,7 @@
         ><span class="marker-cap green"></span>
         <div class="panel-foot">
           <i class="fas fa-info-circle"></i>
-          ข้อมูลตัวอย่างบันทึกเฉพาะบนเบราว์เซอร์เครื่องนี้
+          {{ boardApiActive ? 'แผนเครื่องจักรบันทึกบนเซิร์ฟเวอร์ ส่วนงานรอและผลผลิตยังบันทึกในเบราว์เซอร์' : 'เลือก Group เพื่อโหลดแผนเครื่องจักรจากเซิร์ฟเวอร์' }}
         </div>
       </div>
     </section>

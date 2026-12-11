@@ -21,6 +21,7 @@ type SortingField = 'sorting1' | 'sorting2';
 type SortingValue = 'Sort' | 'No Sort';
 type DieCompValue = '' | 'Over' | 'Alarm';
 interface Plan {
+  id?: number; machineId?: number; groupId?: number;
   machine: string; urgent: number | null; stamping: string; dieComp: DieCompValue; speed: number | null; targetSpeed: number | null;
   qc: string; standby1: string; sorting1: SortingValue; standby2: string; sorting2: SortingValue; standby3: string; standby4: string; standby5: string;
   balance: string; dieShotAlarm: number | null; status: Status; note: string;
@@ -28,10 +29,35 @@ interface Plan {
 interface Task { id: number; type: TaskType; values: TaskValues; }
 interface BoardImage { id: string; name: string; }
 interface BoardImagePreview { imageId: string; url: string | null; error: string; }
+interface NamedRow { id: number; name: string; }
+interface BoardRow {
+  id: number; machineId: number; groupId: number; machineName: string;
+  dieId: number | null; dieName: string | null; urgent: number | null; dieComp: DieCompValue;
+  speedActual: number | null; speedTarget: number | null; qcStatus: string | null;
+  standByOneDieId: number | null; standByOneDieName: string | null;
+  standByTwoDieId: number | null; standByTwoDieName: string | null;
+  standByThreeDieId: number | null; standByThreeDieName: string | null;
+  standByFourDieId: number | null; standByFourDieName: string | null;
+  standByFiveDieId: number | null; standByFiveDieName: string | null;
+  sortOneStatus: string | null; sortTwoStatus: string | null; bal: number | null; state: string | null;
+}
 
 const boardImageApi = config.apiServer + '/api/board/fullscreen-image';
 const boardImageListApi = config.apiServer + '/api/board/fullscreen-images';
 const machineListApi = config.apiServer + '/api/machine/list';
+const boardListApi = config.apiServer + '/api/board/list';
+const boardCreateApi = config.apiServer + '/api/board/create';
+const boardUpdateApi = config.apiServer + '/api/board/update';
+const groupListApi = config.apiServer + '/api/group/list';
+const dieListApi = config.apiServer + '/api/die/list';
+const dieFieldByJob: Record<JobField, string> = {
+  stamping: 'dieId', standby1: 'standByOneDieId', standby2: 'standByTwoDieId',
+  standby3: 'standByThreeDieId', standby4: 'standByFourDieId', standby5: 'standByFiveDieId',
+};
+const apiFieldByCell: Partial<Record<CellField, string>> = {
+  speed: 'speedActual', targetSpeed: 'speedTarget', qc: 'qcStatus',
+  sorting1: 'sortOneStatus', sorting2: 'sortTwoStatus', balance: 'bal', status: 'state',
+};
 const boardImageTypes = ['image/jpeg', 'image/png', 'image/webp'];
 const maxBoardImageBytes = 10 * 1024 * 1024;
 const defaultPanelDurationSeconds = 10;
@@ -52,32 +78,12 @@ const blankTaskValues = (): TaskValues => ({
   date: '', machine: '', dieNo: '', material: '', partNo: '', approve: '', waitSale: '', trialSpare: '', shotQty: '',
 });
 
-// ตัวอย่างจากภาพบอร์ด: ตัวเลข/ลายมือบางจุดไม่ชัด จึงใช้เพื่อออกแบบหน้าจอเท่านั้น
-const rows: [string, string, number | null, number | null, string, string, string, string, Status][] = [
-  ['A6','1917-802 + 2617-751',600,500,'OK','1917-802 + 2617-751','','0.05','running'],
-  ['A7','1917-773 + 51824-33-11',600,400,'OK','1917-773 + 51824-33-11','','0.07','running'],
-  ['A8','1923-754 + 2617-766',520,400,'OK','1923-754 + 2617-751','','','running'],
-  ['A9','1917-802 + 2617-751',600,550,'OK','1917-802 + 2617-751','','0.10','running'],
-  ['A10','1923-754 + 2617-766',460,400,'Waiting result Follow up','1923-754 + 2617-751','','','qcSetup'],
-  ['A11','1923-737 + 2617-751',460,400,'OK','1923-770','1928-708 + 2617-751','','running'],
-  ['A12','1929-701',450,250,'OK','FY4EH','1914-728','0.02','running'],
-  ['B10','1914-799',400,400,'OK','2623-738','','','running'],
-  ['B11','1917-779',460,400,'OK','1917-779','1914-779','','running'],
-  ['B12','1917-773 + 51824-33-11',460,400,'OK','1917-773 + 51824-33-11','','','running'],
-  ['B13','1917-773 + 51824-33-11',460,400,'OK','1917-773 + 2617-760','1917-773 + 51824-33-11','','running'],
-  ['C9','',null,null,'','','','','noLoad'],
-  ['C10','2623-738',600,550,'OK','2623-738','','','running'],
-  ['C11','2623-745',400,400,'OK','1917-744','2608-717','0.04','running'],
-  ['C12','',null,null,'','','','','noLoad'],
-  ['C13','',null,null,'','','','','noLoad']
-];
-const initialPlans: Plan[] = rows.map(([machine,stamping,speed,targetSpeed,qc,standby1,standby2,balance,status]) =>
-  ({machine,urgent:null,stamping,dieComp:'',speed,targetSpeed,qc,standby1,sorting1: standby1 ? 'No Sort' : 'Sort',standby2,sorting2: standby2 ? 'No Sort' : 'Sort',standby3:'',standby4:'',standby5:'',balance,dieShotAlarm:null,status,note:''}));
-const initialTasks: Task[] = [
-  {id:1,type:'request',values:{...blankTaskValues(),date:'24/11',machine:'A12',dieNo:'1923-754 / 2617-745',material:'Sx 150'}},
-  {id:2,type:'newDie',values:{...blankTaskValues(),dieNo:'1940-9005',partNo:'1940-9004',approve:'Wait',waitSale:'Wait'}},
-  {id:3,type:'newDie',values:{...blankTaskValues(),dieNo:'2613-745',partNo:'2613-745',approve:'Wait',waitSale:'Wait'}}
-];
+const blankPlan = (machine: string): Plan => ({
+  machine, urgent: null, stamping: '', dieComp: '', speed: null, targetSpeed: null,
+  qc: '', standby1: '', sorting1: 'Sort', standby2: '', sorting2: 'Sort',
+  standby3: '', standby4: '', standby5: '', balance: '', dieShotAlarm: null,
+  status: 'noLoad', note: '',
+});
 
 @Component({
   selector: 'app-planning-board',
@@ -87,7 +93,20 @@ const initialTasks: Task[] = [
   styleUrl: './planning-board.component.css',
 })
 export class PlanningBoardComponent implements OnDestroy {
-  plans = structuredClone(initialPlans);
+  plans: Plan[] = [];
+  machineRecords: NamedRow[] = [];
+  dieRecords: NamedRow[] = [];
+  guestGroups: NamedRow[] = [];
+  private guestGroupsRequested = false;
+  selectedGuestGroupId = 0;
+  activeGroupId = 0;
+  activeGroupName = '';
+  newMachineId = 0;
+  isBoardLoading = false;
+  isBoardBusy = false;
+  boardApiActive = false;
+  boardLoadError = '';
+  boardSaveError = '';
   showExtraStandby = false;
   jobOptions: string[] = [];
   machineOptions: string[] = [];
@@ -95,8 +114,8 @@ export class PlanningBoardComponent implements OnDestroy {
   readonly statusOptions = statusOptions;
   readonly qcOptions = qcOptions;
   urgencyOptions: number[] = [];
-  tasks = structuredClone(initialTasks);
-  metrics = {targetShot:6750,outputShot:4566.1,efficiency:85.1,targetStator:90,actualStator:100.1,targetRotor:270,actualRotor:224.2};
+  tasks: Task[] = [];
+  metrics = {targetShot:0,outputShot:0,efficiency:0,targetStator:0,actualStator:0,targetRotor:0,actualRotor:0};
   search = ''; group = 'all'; statusFilter = 'all'; editingTask: Task | null = null;
   activeCell: {machine:string; field:CellField} | null = null;
   cellDraft: string | number | null = '';
@@ -144,18 +163,30 @@ export class PlanningBoardComponent implements OnDestroy {
     private readonly destroyRef: DestroyRef,
   ) {
     this.restore();
-    this.machineOptions = [...new Set([...initialPlans,...this.plans,...this.archivedPlans].map(plan => plan.machine))]
+    this.machineOptions = [...new Set([...this.plans,...this.archivedPlans].map(plan => plan.machine))]
       .sort((a,b) => a.localeCompare(b,undefined,{numeric:true}));
-    this.jobOptions = [...new Set([...initialPlans,...this.plans,...this.archivedPlans]
+    this.jobOptions = [...new Set([...this.plans,...this.archivedPlans]
       .flatMap(plan => [plan.stamping,plan.standby1,plan.standby2,plan.standby3,plan.standby4,plan.standby5])
       .filter((value):value is string => typeof value === 'string' && value.length > 0))]
       .sort((a,b) => a.localeCompare(b,undefined,{numeric:true}));
-    this.http.get<{results:{name:string}[]}>(machineListApi).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.http.get<{results:NamedRow[]}>(machineListApi).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: response => {
         if (!Array.isArray(response?.results)) return;
-        const names = response.results.filter(machine => typeof machine?.name === 'string' && !!machine.name.trim())
+        this.machineRecords = response.results.filter(machine => Number.isInteger(machine?.id) && typeof machine?.name === 'string' && !!machine.name.trim());
+        const names = this.machineRecords
           .map(machine => machine.name.trim());
-        this.machineOptions = [...new Set([...this.machineOptions,...names])]
+        this.machineOptions = [...new Set([...(this.boardApiActive ? this.plans.map(plan => plan.machine) : this.machineOptions),...names])]
+          .sort((a,b) => a.localeCompare(b,undefined,{numeric:true}));
+      },
+      error: () => {},
+    });
+    this.http.get<{results:NamedRow[]}>(dieListApi).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: response => {
+        if (!Array.isArray(response?.results)) return;
+        this.dieRecords = response.results.filter(die => Number.isInteger(die?.id) && typeof die?.name === 'string' && !!die.name.trim());
+        const activeJobs = this.boardApiActive ? this.plans.flatMap(plan =>
+          [plan.stamping, plan.standby1, plan.standby2, plan.standby3, plan.standby4, plan.standby5]) : this.jobOptions;
+        this.jobOptions = [...new Set([...activeJobs, ...this.dieRecords.map(die => die.name.trim())])]
           .sort((a,b) => a.localeCompare(b,undefined,{numeric:true}));
       },
       error: () => {},
@@ -165,6 +196,25 @@ export class PlanningBoardComponent implements OnDestroy {
       if (this.imageDurationSettingId) this.imageDurations.set(this.imageDurationSettingId, duration);
     });
     this.auth.isAuthorized$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(authorized => {
+      if (authorized) {
+        const groupId = Number(localStorage.getItem('planning_groupId'));
+        if (Number.isInteger(groupId) && groupId > 0) {
+          this.activeGroupName = localStorage.getItem('planning_groupName') || '';
+          if (this.activeGroupId !== groupId) this.loadBoard(groupId);
+        } else if (localStorage.getItem('planning_userId')) {
+          this.plans = [];
+          this.activeGroupId = 0;
+          this.boardApiActive = false;
+          this.boardLoadError = 'ผู้ใช้นี้ยังไม่ได้กำหนด Group';
+          this.refreshUrgencyIndex();
+        }
+      } else {
+        if (!this.selectedGuestGroupId || this.activeGroupId !== this.selectedGuestGroupId) {
+          this.activeGroupId = 0;
+          this.boardApiActive = false;
+          if (!this.guestGroupsRequested) this.loadGuestGroups();
+        }
+      }
       if (authorized) this.imageDurationControl.enable({ emitEvent: false });
       else {
         this.imageDurationControl.disable({ emitEvent: false });
@@ -192,8 +242,129 @@ export class PlanningBoardComponent implements OnDestroy {
       (!q || [p.machine,p.stamping,p.standby1,p.standby2,p.standby3,p.standby4,p.standby5,p.note].some(v => v.toLowerCase().includes(q))));
   }
   get canEdit(): boolean { return !!this.auth.getCurrentUser(); }
+  get canEditBoard(): boolean {
+    return this.canEdit && (this.boardApiActive
+      ? !this.isBoardLoading && !this.isBoardBusy
+      : !this.activeGroupId && !localStorage.getItem('planning_userId'));
+  }
+  get availableMachines(): NamedRow[] { return this.machineRecords.filter(machine => !this.plans.some(plan => plan.machineId === machine.id)); }
+  selectGuestGroup(value: string): void {
+    const groupId = Number(value);
+    this.selectedGuestGroupId = Number.isInteger(groupId) && this.guestGroups.some(group => group.id === groupId) ? groupId : 0;
+    if (this.selectedGuestGroupId) {
+      this.activeGroupName = this.guestGroups.find(group => group.id === this.selectedGuestGroupId)?.name || '';
+      this.loadBoard(this.selectedGuestGroupId);
+    } else {
+      this.activeGroupId = 0;
+      this.boardApiActive = false;
+      this.plans = [];
+      this.refreshUrgencyIndex();
+    }
+  }
+  private loadGuestGroups(): void {
+    this.guestGroupsRequested = true;
+    this.plans = [];
+    this.refreshUrgencyIndex();
+    this.http.get<{results:NamedRow[]}>(groupListApi).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: response => {
+        this.guestGroups = Array.isArray(response?.results) ? response.results.filter(group => Number.isInteger(group?.id) && typeof group?.name === 'string') : [];
+        if (!this.auth.getCurrentUser() && !this.selectedGuestGroupId) {
+          this.plans = [];
+          this.refreshUrgencyIndex();
+        }
+      },
+      error: () => {
+        this.guestGroupsRequested = false;
+        if (!this.auth.getCurrentUser()) {
+          this.boardLoadError = 'โหลดรายชื่อ Group ไม่สำเร็จ'; this.plans = []; this.refreshUrgencyIndex();
+        }
+      },
+    });
+  }
+  loadBoard(groupId = this.activeGroupId, afterLoad?: (plans: Plan[]) => void): void {
+    if (!groupId) return;
+    const preserveCurrent = this.boardApiActive && this.activeGroupId === groupId;
+    this.activeGroupId = groupId;
+    this.isBoardLoading = true;
+    if (!preserveCurrent) {
+      this.plans = [];
+      this.refreshUrgencyIndex();
+    }
+    this.boardLoadError = '';
+    this.http.post<{results:BoardRow[]}>(boardListApi, { groupId }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: response => {
+        if (this.activeGroupId !== groupId) return;
+        this.plans = Array.isArray(response?.results) ? response.results.map(row => this.planFromBoardRow(row)) : [];
+        this.boardApiActive = true;
+        this.isBoardLoading = false;
+        this.refreshUrgencyIndex();
+        if (localStorage.getItem('lamination-planning-mock-v1')) {
+          localStorage.setItem('lamination-planning-mock-v1', JSON.stringify({ tasks: this.tasks, metrics: this.metrics }));
+        }
+        this.machineOptions = [...new Set([...this.machineRecords.map(machine => machine.name), ...this.plans.map(plan => plan.machine)])]
+          .sort((a,b) => a.localeCompare(b,undefined,{numeric:true}));
+        this.jobOptions = [...new Set([...this.dieRecords.map(die => die.name), ...this.plans.flatMap(plan =>
+          [plan.stamping, plan.standby1, plan.standby2, plan.standby3, plan.standby4, plan.standby5])].filter(Boolean))]
+          .sort((a,b) => a.localeCompare(b,undefined,{numeric:true}));
+        afterLoad?.(this.plans);
+      },
+      error: () => {
+        if (this.activeGroupId !== groupId) return;
+        this.plans = [];
+        this.boardApiActive = false;
+        this.isBoardLoading = false;
+        this.boardLoadError = 'โหลดแผนเครื่องจักรไม่สำเร็จ';
+        this.refreshUrgencyIndex();
+      },
+    });
+  }
+  private planFromBoardRow(row: BoardRow): Plan {
+    return {
+      id: row.id, machineId: row.machineId, groupId: row.groupId, machine: row.machineName,
+      urgent: row.urgent, stamping: row.dieName || '', dieComp: row.dieComp || '',
+      speed: row.speedActual, targetSpeed: row.speedTarget, qc: row.qcStatus || '',
+      standby1: row.standByOneDieName || '', standby2: row.standByTwoDieName || '',
+      standby3: row.standByThreeDieName || '', standby4: row.standByFourDieName || '', standby5: row.standByFiveDieName || '',
+      sorting1: this.restoreSorting(row.sortOneStatus), sorting2: this.restoreSorting(row.sortTwoStatus),
+      balance: row.bal == null ? '' : String(row.bal), dieShotAlarm: null,
+      status: this.restoreStatus(row.state), note: '',
+    };
+  }
+  createBoard(): void {
+    if (!this.canEditBoard || !this.boardApiActive || !this.activeGroupId || !this.newMachineId) return;
+    const userId = Number(localStorage.getItem('planning_userId'));
+    const token = localStorage.getItem('planning_token');
+    if (!Number.isInteger(userId) || userId <= 0 || !token) { this.toast('กรุณาเข้าสู่ระบบใหม่'); return; }
+    this.isBoardBusy = true;
+    this.http.post(boardCreateApi, { userId, machineId: this.newMachineId, groupId: this.activeGroupId },
+      { headers: { Authorization: `Bearer ${token}` } }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => { this.isBoardBusy = false; this.newMachineId = 0; this.loadBoard(); this.toast('เพิ่มแผนเครื่องแล้ว'); },
+      error: () => { this.isBoardBusy = false; this.toast('เพิ่มแผนเครื่องไม่สำเร็จ'); },
+    });
+  }
+  private updateBoardPlan(plan: Plan, fields: Record<string, unknown>, afterSave: () => void): void {
+    const userId = Number(localStorage.getItem('planning_userId'));
+    const token = localStorage.getItem('planning_token');
+    if (!plan.id || !Number.isInteger(userId) || userId <= 0 || !token) { this.toast('กรุณาเข้าสู่ระบบใหม่'); return; }
+    this.isBoardBusy = true;
+    this.boardSaveError = '';
+    this.http.post(boardUpdateApi, { transactionMachineId: plan.id, userId, ...fields },
+      { headers: { Authorization: `Bearer ${token}` } }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => { this.isBoardBusy = false; afterSave(); },
+      error: (error: HttpErrorResponse) => {
+        this.isBoardBusy = false;
+        const code = typeof error.error?.message === 'string' ? error.error.message : `HTTP ${error.status || 0}`;
+        this.boardSaveError = `บันทึกแผนเครื่องไม่สำเร็จ (${code})`;
+        this.toast(this.boardSaveError);
+        this.loadBoard();
+      },
+    });
+  }
   private refreshUrgencyIndex():void {
-    this.urgencyOptions=Array.from({length:this.plans.length},(_,index)=>index+1);
+    const standardRanks = Array.from({length:Math.max(16, this.plans.length)}, (_, index) => index + 1);
+    const savedRanks = this.plans.map(plan => plan.urgent).filter((rank): rank is number =>
+      rank !== null && Number.isInteger(rank) && rank > 0);
+    this.urgencyOptions = [...new Set([...standardRanks, ...savedRanks])].sort((a, b) => a - b);
   }
   get runningCount(): number { return this.plans.filter(p => p.status === 'running').length; }
   get noLoadCount(): number { return this.plans.filter(p => p.status === 'noLoad').length; }
@@ -209,7 +380,19 @@ export class PlanningBoardComponent implements OnDestroy {
     return this.plans.some(plan => plan !== current && plan.machine === machine);
   }
   setMachine(plan:Plan, machine:string):void {
-    if (!this.canEdit || !this.machineOptions.includes(machine) || this.machineInUse(machine,plan) || plan.machine === machine) return;
+    if (!this.canEditBoard || !this.machineOptions.includes(machine) || this.machineInUse(machine,plan) || plan.machine === machine) return;
+    if (this.boardApiActive) {
+      const matches = this.machineRecords.filter(item => item.name === machine);
+      if (matches.length !== 1) { this.toast('ไม่พบเครื่องจักรหรือชื่อเครื่องจักรซ้ำในระบบ'); return; }
+      const selected = matches[0];
+      const previous = plan.machine;
+      this.updateBoardPlan(plan, { machineId: selected.id }, () => {
+        plan.machine = selected.name;
+        plan.machineId = selected.id;
+        this.changeLog.recordChange(plan.machine, 'M/C No.', previous, selected.name);
+      });
+      return;
+    }
     const previous = plan.machine;
     const archived = this.archivedPlans.find(item => item.machine === machine);
     this.archivedPlans = this.archivedPlans.filter(item => item.machine !== machine && item.machine !== previous);
@@ -221,19 +404,50 @@ export class PlanningBoardComponent implements OnDestroy {
     this.changeLog.recordChange(machine,'M/C No.',previous,machine);
   }
   setJob(plan:Plan, field:JobField, value:string):void {
-    if (!this.canEdit || (value !== '' && !this.jobOptions.includes(value))) return;
+    if (!this.canEditBoard || (value !== '' && !this.jobOptions.includes(value))) return;
     if (plan[field] === value) return;
     const previous = plan[field];
+    if (this.boardApiActive) {
+      const matches = value ? this.dieRecords.filter(item => item.name === value) : [];
+      if (value && matches.length !== 1) { this.toast('ไม่พบ Die หรือชื่อ Die ซ้ำในระบบ'); return; }
+      const die = matches[0];
+      this.updateBoardPlan(plan, { [dieFieldByJob[field]]: die?.id ?? null }, () => {
+        plan[field] = value;
+        this.changeLog.recordChange(plan.machine, this.fieldLabel(field), previous || '—', value || '—');
+      });
+      return;
+    }
     plan[field] = value;
     this.persist();
     this.changeLog.recordChange(plan.machine,this.fieldLabel(field),previous || '—',value || '—');
   }
   setUrgency(plan:Plan, value:string):void {
-    if (!this.canEdit) return;
+    if (!this.canEditBoard) return;
     const target=value==='' ? null : Number(value);
-    if(target!==null && (!Number.isInteger(target) || target<1 || target>this.plans.length))return;
+    if(target!==null && !this.urgencyOptions.includes(target))return;
     const previous=plan.urgent;
     if(previous===target)return;
+    if (this.boardApiActive) {
+      const other = target === null ? undefined : this.plans.find(item => item !== plan && item.urgent === target);
+      const updateSelected = () => this.updateBoardPlan(plan, { urgent: target }, () => {
+        this.loadBoard(this.activeGroupId, plans => {
+          const saved = plans.find(item => item.id === plan.id);
+          if (!saved || saved.urgent !== target) {
+            this.boardSaveError = 'URGENT ไม่ตรงกับข้อมูลที่อ่านกลับจากเซิร์ฟเวอร์ กรุณาลองใหม่';
+            return;
+          }
+          this.changeLog.recordChange(plan.machine, 'Urgent', previous === null ? '—' : String(previous), target === null ? '—' : String(target));
+        });
+      });
+      if (other) {
+        this.updateBoardPlan(other, { urgent: null }, () => {
+          other.urgent = null;
+          this.changeLog.recordChange(other.machine, 'Urgent', String(target), '—');
+          updateSelected();
+        });
+      } else updateSelected();
+      return;
+    }
     if(target!==null){
       for(const other of this.plans){
         if(other!==plan && other.urgent===target){
@@ -247,24 +461,38 @@ export class PlanningBoardComponent implements OnDestroy {
     this.changeLog.recordChange(plan.machine,'Urgent',previous===null?'—':String(previous),target===null?'—':String(target));
   }
   setSorting(plan:Plan, field:SortingField, value:string):void {
-    if (!this.canEdit) return;
+    if (!this.canEditBoard) return;
     if(value!=='Sort' && value!=='No Sort')return;
     if(plan[field]===value)return;
     const previous=plan[field];
+    if (this.boardApiActive) {
+      this.updateBoardPlan(plan, { [apiFieldByCell[field]!]: value }, () => {
+        plan[field] = value;
+        this.changeLog.recordChange(plan.machine, this.fieldLabel(field), previous, value);
+      });
+      return;
+    }
     plan[field]=value;
     this.persist();
     this.changeLog.recordChange(plan.machine,this.fieldLabel(field),previous,value);
   }
   setDieComp(plan:Plan, value:string):void {
-    if (!this.canEdit || (value !== '' && value !== 'Over' && value !== 'Alarm')) return;
+    if (!this.canEditBoard || (value !== '' && value !== 'Over' && value !== 'Alarm')) return;
     if (plan.dieComp === value) return;
     const previous = plan.dieComp;
+    if (this.boardApiActive) {
+      this.updateBoardPlan(plan, { dieComp: value || null }, () => {
+        plan.dieComp = value as DieCompValue;
+        this.changeLog.recordChange(plan.machine, 'Die Shot Alarm', previous || '—', value || '—');
+      });
+      return;
+    }
     plan.dieComp = value;
     this.persist();
     this.changeLog.recordChange(plan.machine, 'Die Shot Alarm', previous || '—', value || '—');
   }
   openCell(event:MouseEvent, plan:Plan, field:CellField):void {
-    if (!this.canEdit) return;
+    if (!this.canEditBoard) return;
     event.stopPropagation();
     if(this.activeCell?.machine===plan.machine && this.activeCell.field===field){this.activeCell=null;return;}
     const rect=(event.currentTarget as HTMLElement).getBoundingClientRect();
@@ -275,32 +503,48 @@ export class PlanningBoardComponent implements OnDestroy {
     this.activeCell={machine:plan.machine,field};
   }
   saveCell():void {
-    if (!this.canEdit) return;
+    if (!this.canEditBoard) return;
     if(!this.activeCell)return;
     const plan=this.plans.find(p=>p.machine===this.activeCell?.machine);
     if(!plan)return;
     const field=this.activeCell.field;
     const previous=plan[field];
+    let next: string | number | null;
     if(field==='speed' || field==='targetSpeed'){
       const raw=String(this.cellDraft ?? '').trim();
       const value=raw===''?null:Number(raw);
       if(value!==null && (!Number.isFinite(value) || value<0)){this.toast('กรุณาระบุตัวเลขที่ถูกต้อง');return;}
-      plan[field]=value;
+      next=value;
     } else if(field==='sorting1' || field==='sorting2'){
       if(this.cellDraft!=='Sort' && this.cellDraft!=='No Sort')return;
-      plan[field]=this.cellDraft;
+      next=this.cellDraft;
     } else if(field==='status'){
       if(!statusOptions.some(option=>option.value===this.cellDraft))return;
-      plan.status=this.cellDraft as Status;
+      next=this.cellDraft as Status;
     } else if(field==='qc'){
       const value=String(this.cellDraft ?? '');
       if(value!=='' && !qcOptions.some(option=>option===value))return;
-      plan.qc=value;
+      next=value;
     } else {
-      plan[field]=String(this.cellDraft ?? '').trim();
+      next=String(this.cellDraft ?? '').trim();
+      if (field === 'balance' && this.boardApiActive && next !== '') {
+        const balance = Number(next);
+        if (!Number.isFinite(balance)) { this.toast('กรุณาระบุตัวเลขที่ถูกต้อง'); return; }
+        next = String(balance);
+      }
     }
-    const next=plan[field];
     this.activeCell=null;
+    if (this.boardApiActive) {
+      if (previous === next) return;
+      const apiValue = field === 'balance' ? (next === '' ? null : Number(next)) : (next === '' ? null : next);
+      this.updateBoardPlan(plan, { [apiFieldByCell[field]!]: apiValue }, () => {
+        (plan as unknown as Record<string, unknown>)[field] = next;
+        this.changeLog.recordChange(plan.machine, this.fieldLabel(field), this.auditValue(field,previous), this.auditValue(field,next));
+        this.toast('บันทึก '+this.fieldLabel(field)+' ของเครื่อง '+plan.machine+' แล้ว');
+      });
+      return;
+    }
+    (plan as unknown as Record<string, unknown>)[field] = next;
     this.persist();
     if(previous!==next){
       this.changeLog.recordChange(plan.machine,this.fieldLabel(field),this.auditValue(field,previous),this.auditValue(field,next));
@@ -722,7 +966,9 @@ export class PlanningBoardComponent implements OnDestroy {
   }
   private persist():void {
     if (!this.canEdit) return;
-    localStorage.setItem('lamination-planning-mock-v1',JSON.stringify({plans:[...this.plans,...this.archivedPlans],boardMachines:this.plans.map(plan=>plan.machine),tasks:this.tasks,metrics:this.metrics}));
+    localStorage.setItem('lamination-planning-mock-v1', JSON.stringify(this.boardApiActive
+      ? { tasks: this.tasks, metrics: this.metrics }
+      : { plans: [...this.plans,...this.archivedPlans], boardMachines: this.plans.map(plan => plan.machine), tasks: this.tasks, metrics: this.metrics }));
   }
   private restore():void {
     try {
@@ -730,18 +976,18 @@ export class PlanningBoardComponent implements OnDestroy {
       const data=JSON.parse(raw);
       if(Array.isArray(data.plans)){
         const storedOrder = Array.isArray(data.boardMachines) ? data.boardMachines : [];
-        const boardOrder: string[] = storedOrder.length === initialPlans.length &&
+        const boardOrder: string[] = storedOrder.length > 0 &&
           storedOrder.every((machine:unknown) => typeof machine === 'string' && machine.trim()) &&
           new Set(storedOrder).size === storedOrder.length
-            ? storedOrder : initialPlans.map(plan => plan.machine);
+            ? storedOrder : data.plans.map((plan:Plan) => plan?.machine).filter((machine:unknown) => typeof machine === 'string');
         const selectedMachines = new Set(boardOrder);
         this.archivedPlans=data.plans.filter((plan:Plan) => plan?.machine && !selectedMachines.has(plan.machine));
         const savedPlans = new Map<string,Plan>(data.plans.filter((plan:Plan) => selectedMachines.has(plan?.machine))
           .map((plan:Plan):[string,Plan] => [plan.machine, plan]));
-        if(savedPlans.size)this.plans=boardOrder.map((machine,index):Plan=>{
-          const defaultPlan = initialPlans.find(plan => plan.machine === machine) ?? {...initialPlans[index],machine};
+        if(savedPlans.size)this.plans=boardOrder.map((machine):Plan=>{
+          const defaultPlan = blankPlan(machine);
           const plan = {...defaultPlan,...(savedPlans.get(machine) ?? {}),machine};
-          const urgent=Number.isInteger(plan.urgent) && plan.urgent!==null && plan.urgent>0 && plan.urgent<=initialPlans.length
+          const urgent=Number.isInteger(plan.urgent) && plan.urgent!==null && plan.urgent>0 && plan.urgent<=boardOrder.length
             ? plan.urgent : null;
           const dieShotAlarm=typeof plan.dieShotAlarm==='number' && Number.isSafeInteger(plan.dieShotAlarm) && plan.dieShotAlarm>0
             ? plan.dieShotAlarm : null;

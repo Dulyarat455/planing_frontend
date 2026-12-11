@@ -9,8 +9,42 @@ import { PlanningAuthService } from '../services/planning-auth.service';
 const imageEndpoint = config.apiServer + '/api/board/fullscreen-image';
 const imageListEndpoint = config.apiServer + '/api/board/fullscreen-images';
 const machineListEndpoint = config.apiServer + '/api/machine/list';
+const dieListEndpoint = config.apiServer + '/api/die/list';
+const groupListEndpoint = config.apiServer + '/api/group/list';
 const originalImage = { id: 'legacy', name: 'รูปแนบเดิม' };
 const uploadedImage = { id: 'new-image', name: 'แผนการผลิต.png' };
+
+// Legacy board data lives only in tests. The application starts with an empty board.
+const legacyRows: [string, string, number | null, number | null, string, string, string, string, string][] = [
+  ['A6','1917-802 + 2617-751',600,500,'OK','1917-802 + 2617-751','','0.05','running'],
+  ['A7','1917-773 + 51824-33-11',600,400,'OK','1917-773 + 51824-33-11','','0.07','running'],
+  ['A8','1923-754 + 2617-766',520,400,'OK','1923-754 + 2617-751','','','running'],
+  ['A9','1917-802 + 2617-751',600,550,'OK','1917-802 + 2617-751','','0.10','running'],
+  ['A10','1923-754 + 2617-766',460,400,'Waiting result Follow up','1923-754 + 2617-751','','','qcSetup'],
+  ['A11','1923-737 + 2617-751',460,400,'OK','1923-770','1928-708 + 2617-751','','running'],
+  ['A12','1929-701',450,250,'OK','FY4EH','1914-728','0.02','running'],
+  ['B10','1914-799',400,400,'OK','2623-738','','','running'],
+  ['B11','1917-779',460,400,'OK','1917-779','1914-779','','running'],
+  ['B12','1917-773 + 51824-33-11',460,400,'OK','1917-773 + 51824-33-11','','','running'],
+  ['B13','1917-773 + 51824-33-11',460,400,'OK','1917-773 + 2617-760','1917-773 + 51824-33-11','','running'],
+  ['C9','',null,null,'','','','','noLoad'],
+  ['C10','2623-738',600,550,'OK','2623-738','','','running'],
+  ['C11','2623-745',400,400,'OK','1917-744','2608-717','0.04','running'],
+  ['C12','',null,null,'','','','','noLoad'],
+  ['C13','',null,null,'','','','','noLoad'],
+];
+const legacyPlans = legacyRows.map(([machine, stamping, speed, targetSpeed, qc, standby1, standby2, balance, status]) => ({
+  machine, urgent: null, stamping, dieComp: '', speed, targetSpeed, qc, standby1,
+  sorting1: standby1 ? 'No Sort' : 'Sort', standby2, sorting2: standby2 ? 'No Sort' : 'Sort',
+  standby3: '', standby4: '', standby5: '', balance, dieShotAlarm: null, status, note: '',
+}));
+const legacyTasks = [
+  { id: 1, type: 'request', values: { date: '24/11', machine: 'A12', dieNo: '1923-754 / 2617-745', material: 'Sx 150' } },
+  { id: 2, type: 'newDie', values: { dieNo: '1940-9005', partNo: '1940-9004', approve: 'Wait', waitSale: 'Wait' } },
+  { id: 3, type: 'newDie', values: { dieNo: '2613-745', partNo: '2613-745', approve: 'Wait', waitSale: 'Wait' } },
+];
+const legacyMetrics = { targetShot: 6750, outputShot: 4566.1, efficiency: 85.1,
+  targetStator: 90, actualStator: 100.1, targetRotor: 270, actualRotor: 224.2 };
 
 function createPngBytes() {
   const canvas = document.createElement('canvas');
@@ -29,6 +63,10 @@ describe('PlanningBoardComponent change history', () => {
       imports: [PlanningBoardComponent],
       providers: [provideHttpClient(), provideHttpClientTesting()],
     }).compileComponents();
+    localStorage.setItem('lamination-planning-mock-v1', JSON.stringify({
+      plans: legacyPlans, boardMachines: legacyPlans.map(plan => plan.machine),
+      tasks: legacyTasks, metrics: legacyMetrics,
+    }));
     TestBed.inject(PlanningAuthService).acceptLogin({
       token: 'board-session', name: 'Board tester', empNo: 'BOARD1', role: 'User',
       groupName: 'Lamination', sectionName: 'PD',
@@ -37,6 +75,10 @@ describe('PlanningBoardComponent change history', () => {
   afterEach(() => {
     const http = TestBed.inject(HttpTestingController);
     http.match(machineListEndpoint).filter(request => !request.cancelled)
+      .forEach(request => request.flush({ results: [] }));
+    http.match(dieListEndpoint).filter(request => !request.cancelled)
+      .forEach(request => request.flush({ results: [] }));
+    http.match(groupListEndpoint).filter(request => !request.cancelled)
       .forEach(request => request.flush({ results: [] }));
     http.verify();
     localStorage.removeItem('lamination-planning-mock-v1');
@@ -161,6 +203,7 @@ describe('PlanningBoardComponent change history', () => {
 
   it('keeps guest Planning read-only while allowing fullscreen rotation', () => {
     TestBed.inject(PlanningAuthService).endPreview();
+    localStorage.removeItem('lamination-planning-mock-v1');
     spyOn(document.documentElement, 'requestFullscreen').and.resolveTo();
     const fixture = TestBed.createComponent(PlanningBoardComponent);
     const board = fixture.componentInstance;
@@ -177,8 +220,7 @@ describe('PlanningBoardComponent change history', () => {
     board.setUrgency(board.plans[0], '1');
     board.openTask('request');
     board.saveMetrics();
-    expect(board.plans[0].speed).toBe(600);
-    expect(board.plans[0].urgent).toBeNull();
+    expect(board.plans).toEqual([]);
     expect(board.editingTask).toBeNull();
     expect(localStorage.getItem('lamination-planning-mock-v1')).toBeNull();
     expect(localStorage.getItem('planning_change_logs_v1')).toBeNull();
@@ -224,7 +266,7 @@ describe('PlanningBoardComponent change history', () => {
     const board = fixture.componentInstance;
     const http = TestBed.inject(HttpTestingController);
     http.expectOne({ method: 'GET', url: machineListEndpoint }).flush({
-      results: [{ name: 'A6' }, { name: 'A7' }, { name: 'C14' }],
+      results: [{ id: 1, name: 'A6' }, { id: 2, name: 'A7' }, { id: 3, name: 'C14' }],
     });
     fixture.detectChanges();
 
@@ -254,7 +296,7 @@ describe('PlanningBoardComponent change history', () => {
     expect(board.plans).toHaveSize(16);
 
     const restored = TestBed.createComponent(PlanningBoardComponent);
-    http.expectOne({ method: 'GET', url: machineListEndpoint }).flush({ results: [{ name: 'C14' }] });
+    http.expectOne({ method: 'GET', url: machineListEndpoint }).flush({ results: [{ id: 3, name: 'C14' }] });
     expect(restored.componentInstance.plans[0].machine).toBe('C14');
     expect(restored.componentInstance.plans).toHaveSize(16);
   });
@@ -262,6 +304,7 @@ describe('PlanningBoardComponent change history', () => {
   it('restores saved work when selecting a machine that was previously outside the board', () => {
     localStorage.setItem('lamination-planning-mock-v1', JSON.stringify({
       plans: [{ machine: 'A6', stamping: 'A6 work' }, { machine: 'C14', stamping: 'C14 work' }],
+      boardMachines: ['A6'],
     }));
     const board = TestBed.createComponent(PlanningBoardComponent).componentInstance;
     board.setMachine(board.plans[0], 'C14');
@@ -472,7 +515,7 @@ describe('PlanningBoardComponent change history', () => {
     ]);
   });
 
-  it('shows at most sixteen machines while preserving saved data beyond the board', fakeAsync(() => {
+  it('shows every saved machine without filling rows from mock data', fakeAsync(() => {
     const machineIds = ['A6','A7','A8','A9','A10','A11','A12','B10','B11','B12','B13','C9','C10','C11','C12','C13','C14'];
     localStorage.setItem('lamination-planning-mock-v1', JSON.stringify({
       plans: machineIds.map(machine => ({ machine, stamping: `saved ${machine} work` })),
@@ -480,12 +523,12 @@ describe('PlanningBoardComponent change history', () => {
 
     const fixture = TestBed.createComponent(PlanningBoardComponent);
     const board = fixture.componentInstance;
-    expect(board.plans.map(plan => plan.machine)).toEqual(machineIds.slice(0, 16));
+    expect(board.plans.map(plan => plan.machine)).toEqual(machineIds);
     expect(board.plans.find(plan => plan.machine === 'C12')?.stamping).toBe('saved C12 work');
     fixture.detectChanges();
     board.isBoardFullscreen = true;
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelectorAll('.whiteboard-table tbody tr').length).toBe(16);
+    expect(fixture.nativeElement.querySelectorAll('.whiteboard-table tbody tr').length).toBe(17);
 
     board.saveMetrics();
     const saved = JSON.parse(localStorage.getItem('lamination-planning-mock-v1') || '{}');
@@ -494,7 +537,7 @@ describe('PlanningBoardComponent change history', () => {
     tick(3200);
   }));
 
-  it('adds C12 and C13 when restoring a saved fourteen-machine board', () => {
+  it('does not invent missing machines when restoring a saved board', () => {
     const machineIds = ['A6','A7','A8','A9','A10','A11','A12','B10','B11','B12','B13','C9','C10','C11'];
     localStorage.setItem('lamination-planning-mock-v1', JSON.stringify({
       plans: machineIds.map(machine => ({ machine, stamping: machine === 'A6' ? 'saved work' : '' })),
@@ -503,11 +546,10 @@ describe('PlanningBoardComponent change history', () => {
     const fixture = TestBed.createComponent(PlanningBoardComponent);
     const board = fixture.componentInstance;
     fixture.detectChanges();
-    expect(board.plans.map(plan => plan.machine)).toEqual([...machineIds,'C12','C13']);
+    expect(board.plans.map(plan => plan.machine)).toEqual(machineIds);
     expect(board.plans[0].stamping).toBe('saved work');
-    expect(board.plans.slice(-2).map(plan => plan.status)).toEqual(['noLoad','noLoad']);
     expect(board.urgencyOptions).toHaveSize(16);
-    expect(fixture.nativeElement.querySelectorAll('.whiteboard-table tbody tr').length).toBe(16);
+    expect(fixture.nativeElement.querySelectorAll('.whiteboard-table tbody tr').length).toBe(14);
   });
 
   it('moves an urgent number to the latest selected machine without swapping another number', () => {
@@ -701,7 +743,7 @@ describe('PlanningBoardComponent change history', () => {
     }));
     const board = TestBed.createComponent(PlanningBoardComponent).componentInstance;
     expect(board.plans.slice(0,3).map(plan => plan.urgent)).toEqual([null,1,null]);
-    expect(board.urgencyOptions).toEqual(Array.from({length:16},(_,index)=>index+1));
+    expect(board.urgencyOptions).toEqual(Array.from({ length: 16 }, (_, index) => index + 1));
   });
 
   it('keeps the latest selected machine when restoring previously duplicated urgent numbers', () => {

@@ -25,16 +25,6 @@ const PROFILE_KEY = 'planning_operator_v1';
 const CHANGES_KEY = 'planning_change_logs_v1';
 const DEFAULT_PROFILE: OperatorProfile = { name: '', empNo: '', section: 'PD', group: 'Lamination' };
 
-function sampleRecords(): MachineChangeRecord[] {
-  const now = Date.now();
-  return [
-    { id: 'demo-1', machine: 'A6', field: 'Stamping', previousValue: '1917-700', nextValue: '1917-802 + 2617-751', timestamp: new Date(now - 20 * 60_000).toISOString(), name: 'ข้อมูลตัวอย่าง', empNo: 'DEMO-001', section: 'PD', group: 'Lamination', demo: true },
-    { id: 'demo-2', machine: 'A10', field: 'QC', previousValue: 'OK', nextValue: 'รอตรวจ', timestamp: new Date(now - 52 * 60_000).toISOString(), name: 'ข้อมูลตัวอย่าง', empNo: 'DEMO-002', section: 'QC', group: 'General', demo: true },
-    { id: 'demo-3', machine: 'B13', field: 'Stand By 1', previousValue: '1917-773', nextValue: '1917-773 + 2617-760', timestamp: new Date(now - 105 * 60_000).toISOString(), name: 'ข้อมูลตัวอย่าง', empNo: 'DEMO-003', section: 'PC', group: 'Stator', demo: true },
-    { id: 'demo-4', machine: 'C12', field: 'Speed (SPM)', previousValue: '350', nextValue: '400', timestamp: new Date(now - 185 * 60_000).toISOString(), name: 'ข้อมูลตัวอย่าง', empNo: 'DEMO-001', section: 'PD', group: 'Lamination', demo: true },
-  ];
-}
-
 @Injectable({ providedIn: 'root' })
 export class MachineChangeLogService {
   private profile = this.loadProfile();
@@ -93,9 +83,13 @@ export class MachineChangeLogService {
       const stored = localStorage.getItem(CHANGES_KEY);
       if (stored) {
         const parsed: unknown = JSON.parse(stored);
-        if (Array.isArray(parsed)) return parsed as MachineChangeRecord[];
+        if (Array.isArray(parsed)) {
+          const records = (parsed as MachineChangeRecord[]).filter(record => record?.demo !== true);
+          if (records.length !== parsed.length) localStorage.setItem(CHANGES_KEY, JSON.stringify(records));
+          return records;
+        }
       }
-    } catch { /* Invalid local mockup data falls back to sample records. */ }
-    return sampleRecords();
+    } catch { /* Invalid local data falls back to an empty history. */ }
+    return [];
   }
 }
