@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Component } from '@angular/core';
+import { Component, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
@@ -15,8 +15,8 @@ import { PlanningAuthService } from '../services/planning-auth.service';
   templateUrl: './sign-in.component.html',
   styleUrl: './sign-in.component.css',
 })
-export class SignInComponent {
-  readonly isAuthorized$: Observable<boolean>;
+export class SignInComponent implements OnInit {
+  isAuthorized$!: Observable<boolean>;
   mode: 'employee' | 'rfid' = 'employee';
   employeeNo = '';
   password = '';
@@ -29,8 +29,10 @@ export class SignInComponent {
     private readonly http: HttpClient,
     private readonly auth: PlanningAuthService,
     private readonly router: Router,
-  ) {
-    this.isAuthorized$ = auth.isAuthorized$;
+  ) {}
+
+  ngOnInit(): void {
+    this.isAuthorized$ = this.auth.isAuthorized$;
   }
 
   get previewIdentity(): string {

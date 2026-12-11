@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, Input, OnInit, Output } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
 import { PlanningAuthService } from '../services/planning-auth.service';
@@ -11,15 +11,17 @@ import { PlanningAuthService } from '../services/planning-auth.service';
   templateUrl: './navbar.component.html',
   styleUrl: './navbar.component.css',
 })
-export class NavbarComponent {
+export class NavbarComponent implements OnInit {
   @Input() sidebarAvailable = false;
   @Input() sidebarExpanded = false;
   @Output() toggleSidebar = new EventEmitter<void>();
-  readonly isAuthorized$: Observable<boolean>;
+  isAuthorized$!: Observable<boolean>;
   readonly today = new Date();
 
-  constructor(auth: PlanningAuthService, private readonly router: Router) {
-    this.isAuthorized$ = auth.isAuthorized$;
+  constructor(private readonly auth: PlanningAuthService, private readonly router: Router) {}
+
+  ngOnInit(): void {
+    this.isAuthorized$ = this.auth.isAuthorized$;
   }
 
   get currentPage(): string {

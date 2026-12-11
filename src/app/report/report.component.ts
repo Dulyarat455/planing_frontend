@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component } from '@angular/core';
+import { Component, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
@@ -13,8 +13,8 @@ import config from '../../config';
   templateUrl: './report.component.html',
   styleUrl: './report.component.css',
 })
-export class ReportComponent {
-  records: MachineChangeRecord[];
+export class ReportComponent implements OnInit {
+  records: MachineChangeRecord[] = [];
 
   search = '';
   machineFilter = 'all';
@@ -26,8 +26,10 @@ export class ReportComponent {
   exporting = false;
   exportError = '';
 
-  constructor(changeLog: MachineChangeLogService, private http: HttpClient) {
-    this.records = changeLog.getRecords();
+  constructor(private readonly changeLog: MachineChangeLogService, private http: HttpClient) {}
+
+  ngOnInit(): void {
+    this.records = this.changeLog.getRecords();
   }
 
   get recordedCount(): number { return this.records.filter(record => !record.demo).length; }

@@ -50,13 +50,16 @@ describe('ConfirmDieComponent', () => {
     fixture.detectChanges();
     expect(board.records().find(die => die.id === 'REQ-001')?.status).toBe('ready');
     expect(JSON.parse(localStorage.getItem(storageKey) || '{}')['REQ-001'].status).toBe('ready');
-    expect(TestBed.createComponent(ConfirmDieComponent).componentInstance.records()
+    const restored = TestBed.createComponent(ConfirmDieComponent);
+    restored.detectChanges();
+    expect(restored.componentInstance.records()
       .find(die => die.id === 'REQ-001')?.status).toBe('ready');
   });
 
   it('lets a confirmed die change status from its detail panel', () => {
     const fixture = TestBed.createComponent(ConfirmDieComponent);
     const board = fixture.componentInstance;
+    fixture.detectChanges();
     board.setStatusFilter('ready');
     board.selectDie(board.records().find(die => die.id === 'REQ-005')!);
     fixture.detectChanges();
@@ -85,7 +88,9 @@ describe('ConfirmDieComponent', () => {
 
   it('treats an old pending sample as not ready', () => {
     localStorage.setItem(storageKey, JSON.stringify({ 'REQ-001': { status: 'pending' } }));
-    const board = TestBed.createComponent(ConfirmDieComponent).componentInstance;
+    const fixture = TestBed.createComponent(ConfirmDieComponent);
+    fixture.detectChanges();
+    const board = fixture.componentInstance;
     expect(board.records().find(die => die.id === 'REQ-001')?.status).toBe('hold');
     expect(board.records().every(die => die.status === 'ready' || die.status === 'hold')).toBeTrue();
   });

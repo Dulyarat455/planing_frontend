@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, EventEmitter, Output } from '@angular/core';
+import { Component, EventEmitter, OnInit, Output } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { Observable } from 'rxjs';
 import { PlanningAuthService, PlanningUser } from '../services/planning-auth.service';
@@ -11,14 +11,16 @@ import { PlanningAuthService, PlanningUser } from '../services/planning-auth.ser
   templateUrl: './sidebar.component.html',
   styleUrl: './sidebar.component.css',
 })
-export class SidebarComponent {
+export class SidebarComponent implements OnInit {
   @Output() navigate = new EventEmitter<void>();
-  readonly displayUser$: Observable<PlanningUser | null>;
-  readonly isAuthorized$: Observable<boolean>;
+  displayUser$!: Observable<PlanningUser | null>;
+  isAuthorized$!: Observable<boolean>;
 
-  constructor(private readonly auth: PlanningAuthService, private readonly router: Router) {
-    this.displayUser$ = auth.currentUser$;
-    this.isAuthorized$ = auth.isAuthorized$;
+  constructor(private readonly auth: PlanningAuthService, private readonly router: Router) {}
+
+  ngOnInit(): void {
+    this.displayUser$ = this.auth.currentUser$;
+    this.isAuthorized$ = this.auth.isAuthorized$;
   }
 
   get isAdmin(): boolean {

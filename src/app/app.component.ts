@@ -1,5 +1,6 @@
 import { CommonModule } from '@angular/common';
-import { Component, HostListener } from '@angular/core';
+import { Component, DestroyRef, HostListener, OnInit } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
 import { NavbarComponent } from './navbar/navbar.component';
@@ -13,12 +14,18 @@ import { PlanningAuthService } from './services/planning-auth.service';
   templateUrl: './app.component.html',
   styleUrl: './app.component.css',
 })
-export class AppComponent {
+export class AppComponent implements OnInit {
   desktopSidebarOpen = true;
   mobileSidebarOpen = false;
 
-  constructor(private readonly auth: PlanningAuthService, private readonly router: Router) {
-    router.events.pipe(filter(event => event instanceof NavigationEnd))
+  constructor(
+    private readonly auth: PlanningAuthService,
+    private readonly router: Router,
+    private readonly destroyRef: DestroyRef,
+  ) {}
+
+  ngOnInit(): void {
+    this.router.events.pipe(filter(event => event instanceof NavigationEnd), takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
         this.mobileSidebarOpen = false;
         this.auth.refresh();

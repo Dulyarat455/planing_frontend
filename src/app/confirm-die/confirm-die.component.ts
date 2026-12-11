@@ -1,4 +1,4 @@
-import { Component, ElementRef, ViewChild, computed, signal } from '@angular/core';
+import { Component, ElementRef, OnInit, ViewChild, computed, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
 type DieStatus = 'ready' | 'hold';
@@ -55,14 +55,14 @@ function loadRecords(): DieConfirmation[] {
   templateUrl: './confirm-die.component.html',
   styleUrl: './confirm-die.component.css',
 })
-export class ConfirmDieComponent {
+export class ConfirmDieComponent implements OnInit {
   @ViewChild('holdDialog') holdDialog?: ElementRef<HTMLDialogElement>;
 
-  readonly records = signal<DieConfirmation[]>(loadRecords());
+  readonly records = signal<DieConfirmation[]>([]);
   readonly search = signal('');
   readonly statusFilter = signal<StatusFilter>('all');
   readonly groupFilter = signal('all');
-  readonly selectedId = signal<string | null>(this.records()[0]?.id ?? null);
+  readonly selectedId = signal<string | null>(null);
 
   readonly counts = computed(() => {
     const records = this.records();
@@ -86,6 +86,12 @@ export class ConfirmDieComponent {
 
   note = '';
   feedback = '';
+
+  ngOnInit(): void {
+    const records = loadRecords();
+    this.records.set(records);
+    this.selectedId.set(records[0]?.id ?? null);
+  }
 
   get canMarkReady(): boolean {
     return !!this.selected() && this.selected()?.status !== 'ready';
