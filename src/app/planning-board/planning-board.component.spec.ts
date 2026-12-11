@@ -268,6 +268,7 @@ describe('PlanningBoardComponent change history', () => {
     const fixture = TestBed.createComponent(PlanningBoardComponent);
     const board = fixture.componentInstance;
     const http = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
     http.expectOne({ method: 'GET', url: machineListEndpoint }).flush({
       results: [{ id: 1, name: 'A6' }, { id: 2, name: 'A7' }, { id: 3, name: 'C14' }],
     });

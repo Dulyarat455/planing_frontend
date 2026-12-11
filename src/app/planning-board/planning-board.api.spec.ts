@@ -18,6 +18,12 @@ const boardRow = {
   sortOneStatus: 'Sort', sortTwoStatus: 'No Sort', bal: 0.05, state: 'running',
 };
 
+function createBoardFixture() {
+  const fixture = TestBed.createComponent(PlanningBoardComponent);
+  fixture.detectChanges();
+  return fixture;
+}
+
 describe('PlanningBoardComponent board API', () => {
   beforeEach(async () => {
     localStorage.clear();
@@ -40,7 +46,7 @@ describe('PlanningBoardComponent board API', () => {
       token: 'jwt-test', id: 7, name: 'Operator', empNo: 'E7', role: 'User',
       groupId: 3, groupName: 'Lamination', sectionName: 'PD',
     });
-    const fixture = TestBed.createComponent(PlanningBoardComponent);
+    const fixture = createBoardFixture();
     const board = fixture.componentInstance;
     const http = TestBed.inject(HttpTestingController);
     http.expectOne(endpoint('/api/machine/list')).flush({ results: [{ id: 11, name: 'A6' }] });
@@ -77,7 +83,7 @@ describe('PlanningBoardComponent board API', () => {
       token: 'jwt-test', id: 7, name: 'Operator', empNo: 'E7', role: 'User',
       groupId: 3, groupName: 'Lamination', sectionName: 'PD',
     });
-    const fixture = TestBed.createComponent(PlanningBoardComponent);
+    const fixture = createBoardFixture();
     const board = fixture.componentInstance;
     const http = TestBed.inject(HttpTestingController);
     http.expectOne(endpoint('/api/machine/list')).flush({ results: [
@@ -113,7 +119,7 @@ describe('PlanningBoardComponent board API', () => {
       token: 'jwt-test', id: 7, name: 'Operator', empNo: 'E7', role: 'User',
       groupId: 3, groupName: 'Lamination', sectionName: 'PD',
     });
-    const fixture = TestBed.createComponent(PlanningBoardComponent);
+    const fixture = createBoardFixture();
     const board = fixture.componentInstance;
     const http = TestBed.inject(HttpTestingController);
     http.expectOne(endpoint('/api/machine/list')).flush({ results: [{ id: 11, name: 'A6' }] });
@@ -146,7 +152,7 @@ describe('PlanningBoardComponent board API', () => {
       token: 'jwt-test', id: 7, name: 'Operator', empNo: 'E7', role: 'User',
       groupId: 3, groupName: 'Lamination', sectionName: 'PD',
     });
-    const fixture = TestBed.createComponent(PlanningBoardComponent);
+    const fixture = createBoardFixture();
     const board = fixture.componentInstance;
     const http = TestBed.inject(HttpTestingController);
     http.expectOne(endpoint('/api/machine/list')).flush({ results: [{ id: 11, name: 'A6' }] });
@@ -183,7 +189,7 @@ describe('PlanningBoardComponent board API', () => {
   });
 
   it('lets a guest choose a group and shows an empty board when list has no rows', () => {
-    const fixture = TestBed.createComponent(PlanningBoardComponent);
+    const fixture = createBoardFixture();
     const board = fixture.componentInstance;
     const http = TestBed.inject(HttpTestingController);
     http.expectOne(endpoint('/api/machine/list')).flush({ results: [] });
@@ -203,7 +209,7 @@ describe('PlanningBoardComponent board API', () => {
       token: 'jwt-test', id: 7, name: 'Operator', empNo: 'E7', role: 'User',
       groupId: 3, groupName: 'Lamination', sectionName: 'PD',
     });
-    const board = TestBed.createComponent(PlanningBoardComponent).componentInstance;
+    const board = createBoardFixture().componentInstance;
     const http = TestBed.inject(HttpTestingController);
     http.expectOne(endpoint('/api/machine/list')).flush({ results: [{ id: 11, name: 'A6' }] });
     http.expectOne(endpoint('/api/die/list')).flush({ results: [{ id: 31, name: 'D1' }] });
@@ -228,7 +234,7 @@ describe('PlanningBoardComponent board API', () => {
       token: 'jwt-test', id: 7, name: 'Operator', empNo: 'E7', role: 'User',
       groupId: 3, groupName: 'Lamination', sectionName: 'PD',
     });
-    const fixture = TestBed.createComponent(PlanningBoardComponent);
+    const fixture = createBoardFixture();
     const board = fixture.componentInstance;
     const http = TestBed.inject(HttpTestingController);
     http.expectOne(endpoint('/api/machine/list')).flush({ results: [{ id: 11, name: 'A6' }] });
@@ -262,7 +268,7 @@ describe('PlanningBoardComponent board API', () => {
       token: 'jwt-test', id: 7, name: 'Operator', empNo: 'E7', role: 'User',
       groupId: 3, groupName: 'Lamination', sectionName: 'PD',
     });
-    const board = TestBed.createComponent(PlanningBoardComponent).componentInstance;
+    const board = createBoardFixture().componentInstance;
     const http = TestBed.inject(HttpTestingController);
     http.expectOne(endpoint('/api/machine/list')).flush({ results: [{ id: 11, name: 'A6' }] });
     http.expectOne(endpoint('/api/die/list')).flush({ results: [] });
@@ -280,7 +286,7 @@ describe('PlanningBoardComponent board API', () => {
       token: 'jwt-test', id: 7, name: 'Operator', empNo: 'E7', role: 'User',
       groupId: 3, groupName: 'Lamination', sectionName: 'PD',
     });
-    const fixture = TestBed.createComponent(PlanningBoardComponent);
+    const fixture = createBoardFixture();
     const board = fixture.componentInstance;
     const http = TestBed.inject(HttpTestingController);
     http.expectOne(endpoint('/api/machine/list')).flush({ results: [{ id: 11, name: 'A6' }] });

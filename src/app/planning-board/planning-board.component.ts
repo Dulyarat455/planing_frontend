@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, HostListener, OnDestroy } from '@angular/core';
+import { Component, DestroyRef, HostListener, OnDestroy, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { finalize, Subscription } from 'rxjs';
@@ -220,7 +220,7 @@ const blankPlan = (machine: string): Plan => ({
   templateUrl: './planning-board.component.html',
   styleUrl: './planning-board.component.css',
 })
-export class PlanningBoardComponent implements OnDestroy {
+export class PlanningBoardComponent implements OnInit, OnDestroy {
   plans: Plan[] = [];
   machineRecords: NamedRow[] = [];
   dieRecords: NamedRow[] = [];
@@ -366,6 +366,23 @@ export class PlanningBoardComponent implements OnDestroy {
           )
       ),
     ].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    this.refreshUrgencyIndex();
+  }
+
+  ngOnInit(): void {
+    this.loadMachineRecords();
+    this.loadDieRecords();
+    this.loadDieMappings();
+    this.watchAuthorization();
+    this.imageDurationControl.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((duration) => {
+        if (this.imageDurationSettingId)
+          this.imageDurations.set(this.imageDurationSettingId, duration);
+      });
+  }
+
+  private loadMachineRecords(): void {
     this.http
       .get<{ results: NamedRow[] }>(machineListApi)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -392,6 +409,9 @@ export class PlanningBoardComponent implements OnDestroy {
         },
         error: () => {},
       });
+  }
+
+  private loadDieRecords(): void {
     this.http
       .get<{ results: NamedRow[] }>(dieListApi)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -423,6 +443,9 @@ export class PlanningBoardComponent implements OnDestroy {
         },
         error: () => {},
       });
+  }
+
+  private loadDieMappings(): void {
     this.http
       .get<{ results: DieMachineMapping[] }>(dieMappingListApi)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -442,13 +465,9 @@ export class PlanningBoardComponent implements OnDestroy {
           this.dieMachineMappings = [];
         },
       });
-    this.refreshUrgencyIndex();
-    this.imageDurationControl.valueChanges
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((duration) => {
-        if (this.imageDurationSettingId)
-          this.imageDurations.set(this.imageDurationSettingId, duration);
-      });
+  }
+
+  private watchAuthorization(): void {
     this.auth.isAuthorized$
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((authorized) => {
