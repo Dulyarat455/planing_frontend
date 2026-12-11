@@ -10,6 +10,7 @@ const imageEndpoint = config.apiServer + '/api/board/fullscreen-image';
 const imageListEndpoint = config.apiServer + '/api/board/fullscreen-images';
 const machineListEndpoint = config.apiServer + '/api/machine/list';
 const dieListEndpoint = config.apiServer + '/api/die/list';
+const dieMappingListEndpoint = config.apiServer + '/api/die/listMapDieMachineGroup';
 const groupListEndpoint = config.apiServer + '/api/group/list';
 const originalImage = { id: 'legacy', name: 'รูปแนบเดิม' };
 const uploadedImage = { id: 'new-image', name: 'แผนการผลิต.png' };
@@ -77,6 +78,8 @@ describe('PlanningBoardComponent change history', () => {
     http.match(machineListEndpoint).filter(request => !request.cancelled)
       .forEach(request => request.flush({ results: [] }));
     http.match(dieListEndpoint).filter(request => !request.cancelled)
+      .forEach(request => request.flush({ results: [] }));
+    http.match(dieMappingListEndpoint).filter(request => !request.cancelled)
       .forEach(request => request.flush({ results: [] }));
     http.match(groupListEndpoint).filter(request => !request.cancelled)
       .forEach(request => request.flush({ results: [] }));
@@ -261,7 +264,7 @@ describe('PlanningBoardComponent change history', () => {
     expect(JSON.parse(localStorage.getItem('lamination-planning-mock-v1') || '{}').plans[0].dieShotAlarm).toBe(12000);
   });
 
-  it('selects an unused machine, saves it, and shows a disabled delete placeholder', () => {
+  it('shows the machine name as read-only in the board', () => {
     const fixture = TestBed.createComponent(PlanningBoardComponent);
     const board = fixture.componentInstance;
     const http = TestBed.inject(HttpTestingController);
@@ -271,48 +274,14 @@ describe('PlanningBoardComponent change history', () => {
     fixture.detectChanges();
 
     const firstRow = () => fixture.nativeElement.querySelector('.whiteboard-table tbody tr') as HTMLTableRowElement;
-    const machineSelect = firstRow().querySelector('.machine-select') as HTMLSelectElement;
-    expect(machineSelect.value).toBe('A6');
-    expect(Array.from(machineSelect.options, option => [option.value, option.disabled])).toContain(['A7', true]);
-    expect(Array.from(machineSelect.options, option => [option.value, option.disabled])).toContain(['C14', false]);
-
-    machineSelect.value = 'A7';
-    machineSelect.dispatchEvent(new Event('change'));
+    expect(firstRow().querySelector('.machine-name')?.textContent).toBe('A6');
+    expect(firstRow().querySelector('.machine-select')).toBeNull();
     expect(board.plans[0].machine).toBe('A6');
-    machineSelect.value = 'C14';
-    machineSelect.dispatchEvent(new Event('change'));
-    fixture.detectChanges();
-    expect(board.plans[0].machine).toBe('C14');
-    expect(new Set(board.plans.map(plan => plan.machine)).size).toBe(16);
-    expect(firstRow().querySelector('.machine-select')?.getAttribute('aria-label')).toContain('C14');
-    const saved = JSON.parse(localStorage.getItem('lamination-planning-mock-v1') || '{}');
-    expect(saved.boardMachines[0]).toBe('C14');
-    expect(saved.plans.find((plan: { machine: string }) => plan.machine === 'A6')).toBeDefined();
-    expect(TestBed.inject(MachineChangeLogService).getRecords().find(change => change.field === 'M/C No.')?.nextValue).toBe('C14');
 
     const deleteButton = firstRow().querySelector('.delete-plan-button') as HTMLButtonElement;
     expect(deleteButton.disabled).toBeTrue();
     deleteButton.click();
     expect(board.plans).toHaveSize(16);
-
-    const restored = TestBed.createComponent(PlanningBoardComponent);
-    http.expectOne({ method: 'GET', url: machineListEndpoint }).flush({ results: [{ id: 3, name: 'C14' }] });
-    expect(restored.componentInstance.plans[0].machine).toBe('C14');
-    expect(restored.componentInstance.plans).toHaveSize(16);
-  });
-
-  it('restores saved work when selecting a machine that was previously outside the board', () => {
-    localStorage.setItem('lamination-planning-mock-v1', JSON.stringify({
-      plans: [{ machine: 'A6', stamping: 'A6 work' }, { machine: 'C14', stamping: 'C14 work' }],
-      boardMachines: ['A6'],
-    }));
-    const board = TestBed.createComponent(PlanningBoardComponent).componentInstance;
-    board.setMachine(board.plans[0], 'C14');
-    expect(board.plans[0].stamping).toBe('C14 work');
-    const saved = JSON.parse(localStorage.getItem('lamination-planning-mock-v1') || '{}');
-    expect(saved.plans.find((plan: { machine: string }) => plan.machine === 'A6').stamping).toBe('A6 work');
-    expect(saved.plans.filter((plan: { machine: string }) => plan.machine === 'C14')).toHaveSize(1);
-    expect(TestBed.createComponent(PlanningBoardComponent).componentInstance.plans[0].stamping).toBe('C14 work');
   });
 
   it('shows every column in fullscreen and fits long board values in both views', () => {

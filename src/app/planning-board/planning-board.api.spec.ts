@@ -28,9 +28,84 @@ describe('PlanningBoardComponent board API', () => {
   });
 
   afterEach(() => {
-    TestBed.inject(HttpTestingController).verify();
+    const http = TestBed.inject(HttpTestingController);
+    http.match(endpoint('/api/die/listMapDieMachineGroup')).forEach(request => request.flush({ results: [] }));
+    http.verify();
     TestBed.inject(PlanningAuthService).endPreview();
     localStorage.clear();
+  });
+
+  it('shows the mapped target for the selected stamping die and does not offer target editing', () => {
+    TestBed.inject(PlanningAuthService).acceptLogin({
+      token: 'jwt-test', id: 7, name: 'Operator', empNo: 'E7', role: 'User',
+      groupId: 3, groupName: 'Lamination', sectionName: 'PD',
+    });
+    const fixture = TestBed.createComponent(PlanningBoardComponent);
+    const board = fixture.componentInstance;
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne(endpoint('/api/machine/list')).flush({ results: [{ id: 11, name: 'A6' }] });
+    http.expectOne(endpoint('/api/die/list')).flush({ results: [{ id: 31, name: 'D1' }, { id: 32, name: 'D2' }] });
+    http.expectOne(endpoint('/api/board/list')).flush({ results: [boardRow] });
+    http.expectOne(endpoint('/api/die/listMapDieMachineGroup')).flush({ results: [
+      { dieId: 31, machineId: 11, groupId: 3, target: 350 },
+      { dieId: 31, machineId: 12, groupId: 3, target: 999 },
+      { dieId: 31, machineId: 11, groupId: 4, target: 888 },
+      { dieId: 32, machineId: 11, groupId: 3, target: 450 },
+    ] });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.speed-target')?.textContent).toContain('350');
+    expect(fixture.nativeElement.querySelector('button.speed-target')).toBeNull();
+    expect(board.targetSpeedFor(board.plans[0])).toBe(350);
+
+    board.setJob(board.plans[0], 'stamping', 'D2');
+    expect(board.targetSpeedFor(board.plans[0])).toBe(350);
+    http.expectOne(endpoint('/api/board/update')).flush({ message: 'update_board_success' });
+    fixture.detectChanges();
+    expect(board.targetSpeedFor(board.plans[0])).toBe(450);
+    expect(fixture.nativeElement.querySelector('.speed-target')?.textContent).toContain('450');
+
+    board.setJob(board.plans[0], 'stamping', '');
+    http.expectOne(endpoint('/api/board/update')).flush({ message: 'update_board_success' });
+    fixture.detectChanges();
+    expect(board.targetSpeedFor(board.plans[0])).toBeNull();
+    expect(fixture.nativeElement.querySelector('.speed-target')?.textContent).toContain('เป้า ＋');
+    expect(fixture.nativeElement.querySelector('button.speed-target')).toBeNull();
+  });
+
+  it('limits machines to the signed-in group and dies to the row machine mapping', () => {
+    TestBed.inject(PlanningAuthService).acceptLogin({
+      token: 'jwt-test', id: 7, name: 'Operator', empNo: 'E7', role: 'User',
+      groupId: 3, groupName: 'Lamination', sectionName: 'PD',
+    });
+    const fixture = TestBed.createComponent(PlanningBoardComponent);
+    const board = fixture.componentInstance;
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne(endpoint('/api/machine/list')).flush({ results: [
+      { id: 11, name: 'A6' }, { id: 12, name: 'A7' }, { id: 13, name: 'B10' },
+    ] });
+    http.expectOne(endpoint('/api/die/list')).flush({ results: [
+      { id: 31, name: 'D1' }, { id: 32, name: 'D2' }, { id: 33, name: 'D3' },
+    ] });
+    http.expectOne(endpoint('/api/board/list')).flush({ results: [boardRow] });
+    http.expectOne(endpoint('/api/die/listMapDieMachineGroup')).flush({ results: [
+      { dieId: 31, machineId: 11, groupId: 3, target: 350 },
+      { dieId: 32, machineId: 12, groupId: 3, target: 450 },
+      { dieId: 33, machineId: 13, groupId: 4, target: 600 },
+      { dieId: 33, machineId: 11, groupId: 4, target: 700 },
+    ] });
+    fixture.detectChanges();
+    const plan = board.plans[0];
+    expect(board.availableMachines.map(machine => machine.name)).toEqual(['A7']);
+    expect(fixture.nativeElement.querySelector('.machine-name')?.textContent).toBe('A6');
+    expect(fixture.nativeElement.querySelector('.machine-select')).toBeNull();
+    expect(board.jobOptionsFor(plan, 'stamping')).toEqual(['D1']);
+    expect(board.jobOptionsFor(plan, 'standby1')).toEqual(['D1']);
+    expect(board.targetSpeedFor(plan)).toBe(350);
+    board.setJob(plan, 'standby1', 'D2');
+    board.setJob(plan, 'stamping', 'D3');
+    http.expectNone(endpoint('/api/board/update'));
+    expect(board.jobOptionsFor(plan, 'standby1')).toEqual(['D1']);
+    expect(board.targetSpeedFor(plan)).toBe(350);
   });
 
   it('shows an empty board from list and creates a row with the signed-in group', () => {
@@ -47,6 +122,9 @@ describe('PlanningBoardComponent board API', () => {
     expect(list.request.method).toBe('POST');
     expect(list.request.body).toEqual({ groupId: 3 });
     list.flush({ results: [] });
+    http.expectOne(endpoint('/api/die/listMapDieMachineGroup')).flush({ results: [
+      { dieId: 31, machineId: 11, groupId: 3, target: 350 },
+    ] });
     fixture.detectChanges();
     expect(board.plans).toEqual([]);
     expect(fixture.nativeElement.querySelector('.whiteboard-table tbody .empty')?.textContent).toContain('ไม่มีแผนเครื่องจักร');
@@ -74,6 +152,10 @@ describe('PlanningBoardComponent board API', () => {
     http.expectOne(endpoint('/api/machine/list')).flush({ results: [{ id: 11, name: 'A6' }] });
     http.expectOne(endpoint('/api/die/list')).flush({ results: [{ id: 31, name: 'D1' }, { id: 32, name: 'D2' }] });
     http.expectOne(endpoint('/api/board/list')).flush({ results: [boardRow] });
+    http.expectOne(endpoint('/api/die/listMapDieMachineGroup')).flush({ results: [
+      { dieId: 31, machineId: 11, groupId: 3, target: 350 },
+      { dieId: 32, machineId: 11, groupId: 3, target: 450 },
+    ] });
     const plan = board.plans[0];
 
     board.setJob(plan, 'standby1', 'D2');

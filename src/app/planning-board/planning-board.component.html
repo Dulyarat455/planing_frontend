@@ -273,15 +273,7 @@
                       class="magnet"
                       [class.stopped]="plan.status !== 'running'"
                     ></span
-                    ><select class="machine-select" [value]="plan.machine"
-                      (change)="setMachine(plan, $any($event.target).value)"
-                      [disabled]="!canEdit"
-                      [attr.aria-label]="'เลือก M/C เครื่อง ' + plan.machine">
-                      @for(machine of machineOptions; track machine){
-                      <option [value]="machine" [selected]="machine === plan.machine"
-                        [disabled]="machineInUse(machine, plan)">{{ machine }}</option>
-                      }
-                    </select></span
+                    ><span class="machine-name">{{ plan.machine }}</span></span
                   >@if(isBoardFullscreen && plan.status==='running'){
                   <svg
                     class="press-machine"
@@ -462,7 +454,7 @@
                   [title]="plan.stamping"
                 >
                   <option value="" [selected]="!plan.stamping">-</option>
-                  @for(job of jobOptions; track job){<option [value]="job" [selected]="job === plan.stamping">{{ job }}</option>}
+                  @for(job of jobOptionsFor(plan, 'stamping'); track job){<option [value]="job" [selected]="job === plan.stamping" [disabled]="!isMappedJob(plan, job)">{{ job }}</option>}
                 </select>
                 <span class="job-value" [class.is-empty]="!plan.stamping" aria-hidden="true"><span>{{ plan.stamping || "-" }}</span></span>
                 </div>
@@ -486,23 +478,13 @@
                 <button
                   type="button"
                   class="board-cell speed-button marker-blue"
-                  [class.is-below-target]="plan.speed !== null && plan.targetSpeed !== null && plan.speed < plan.targetSpeed"
+                  [class.is-below-target]="plan.speed !== null && targetSpeedFor(plan) !== null && plan.speed < targetSpeedFor(plan)!"
                   (click)="openCell($event, plan, 'speed')"
                   [disabled]="!canEdit"
                   [attr.aria-label]="'แก้ไข Speed เครื่อง ' + plan.machine"
                 >
                   {{ plan.speed ?? "＋" }}</button
-                ><button
-                  type="button"
-                  class="speed-target marker-green"
-                  (click)="openCell($event, plan, 'targetSpeed')"
-                  [disabled]="!canEdit"
-                  [attr.aria-label]="
-                    'แก้ไข Target speed เครื่อง ' + plan.machine
-                  "
-                >
-                  เป้า {{ plan.targetSpeed ?? "＋" }}
-                </button>
+                ><span class="speed-target marker-green">เป้า {{ targetSpeedFor(plan) ?? "＋" }}</span>
               </td>
               <td>
                 <button
@@ -529,7 +511,7 @@
                   [title]="plan.standby1"
                 >
                   <option value="" [selected]="!plan.standby1">-</option>
-                  @for(job of jobOptions; track job){<option [value]="job" [selected]="job === plan.standby1">{{ job }}</option>}
+                  @for(job of jobOptionsFor(plan, 'standby1'); track job){<option [value]="job" [selected]="job === plan.standby1" [disabled]="!isMappedJob(plan, job)">{{ job }}</option>}
                 </select>
                 <span class="job-value" [class.is-empty]="!plan.standby1" aria-hidden="true"><span>{{ plan.standby1 || "-" }}</span></span>
                 </div>
@@ -558,7 +540,7 @@
                   [title]="plan.standby2"
                 >
                   <option value="" [selected]="!plan.standby2">-</option>
-                  @for(job of jobOptions; track job){<option [value]="job" [selected]="job === plan.standby2">{{ job }}</option>}
+                  @for(job of jobOptionsFor(plan, 'standby2'); track job){<option [value]="job" [selected]="job === plan.standby2" [disabled]="!isMappedJob(plan, job)">{{ job }}</option>}
                 </select>
                 <span class="job-value" [class.is-empty]="!plan.standby2" aria-hidden="true"><span>{{ plan.standby2 || "-" }}</span></span>
                 </div>
@@ -594,7 +576,7 @@
                       (change)="setJob(plan, 'standby3', $any($event.target).value)" [disabled]="!canEdit"
                       [attr.aria-label]="'Stand By 3 เครื่อง ' + plan.machine" [title]="plan.standby3">
                       <option value="" [selected]="!plan.standby3">-</option>
-                      @for (job of jobOptions; track job) { <option [value]="job" [selected]="job === plan.standby3">{{ job }}</option> }
+                      @for (job of jobOptionsFor(plan, 'standby3'); track job) { <option [value]="job" [selected]="job === plan.standby3" [disabled]="!isMappedJob(plan, job)">{{ job }}</option> }
                     </select>
                     <span class="job-value" [class.is-empty]="!plan.standby3" aria-hidden="true"><span>{{ plan.standby3 || "-" }}</span></span>
                   </div>
@@ -605,7 +587,7 @@
                       (change)="setJob(plan, 'standby4', $any($event.target).value)" [disabled]="!canEdit"
                       [attr.aria-label]="'Stand By 4 เครื่อง ' + plan.machine" [title]="plan.standby4">
                       <option value="" [selected]="!plan.standby4">-</option>
-                      @for (job of jobOptions; track job) { <option [value]="job" [selected]="job === plan.standby4">{{ job }}</option> }
+                      @for (job of jobOptionsFor(plan, 'standby4'); track job) { <option [value]="job" [selected]="job === plan.standby4" [disabled]="!isMappedJob(plan, job)">{{ job }}</option> }
                     </select>
                     <span class="job-value" [class.is-empty]="!plan.standby4" aria-hidden="true"><span>{{ plan.standby4 || "-" }}</span></span>
                   </div>
@@ -616,7 +598,7 @@
                       (change)="setJob(plan, 'standby5', $any($event.target).value)" [disabled]="!canEdit"
                       [attr.aria-label]="'Stand By 5 เครื่อง ' + plan.machine" [title]="plan.standby5">
                       <option value="" [selected]="!plan.standby5">-</option>
-                      @for (job of jobOptions; track job) { <option [value]="job" [selected]="job === plan.standby5">{{ job }}</option> }
+                      @for (job of jobOptionsFor(plan, 'standby5'); track job) { <option [value]="job" [selected]="job === plan.standby5" [disabled]="!isMappedJob(plan, job)">{{ job }}</option> }
                     </select>
                     <span class="job-value" [class.is-empty]="!plan.standby5" aria-hidden="true"><span>{{ plan.standby5 || "-" }}</span></span>
                   </div>
@@ -860,8 +842,7 @@
       @for(option of qcOptions; track option){
       <option [value]="option">{{ option }}</option>
       }</select
-    >} @else if(activeCell.field==='speed' ||
-    activeCell.field==='targetSpeed'){<input
+    >} @else if(activeCell.field==='speed'){<input
       type="number"
       min="0"
       step="any"

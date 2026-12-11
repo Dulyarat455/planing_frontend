@@ -55,9 +55,9 @@
 .machine-tag.is-idle{color:#9aa7ae}.magnet{position:absolute;left:-15px;top:10px;width:11px;height:11px;border-radius:50%;background:radial-gradient(circle at 30% 27%,#68e3a9,#159865 70%);box-shadow:0 2px 3px #28435350}
 .magnet.stopped{background:var(--status-bg)}
 .board-cell{display:flex;align-items:center;width:100%;min-height:39px;border:1px solid transparent;border-radius:5px;background:transparent;text-align:left;padding:5px 7px;color:#57708b;cursor:pointer;font-size:11px;white-space:nowrap}
-.board-cell:hover,.board-cell:focus-visible,.speed-target:hover,.speed-target:focus-visible{background:#edf5f8;border-color:#b9d4db;outline:none}
+.board-cell:hover,.board-cell:focus-visible{background:#edf5f8;border-color:#b9d4db;outline:none}
 .marker-blue{font-family:"Segoe Print","Comic Sans MS",Arial,sans-serif;font-size:11px;font-weight:700;color:#255b98}.marker-green{font-family:"Segoe Print","Comic Sans MS",Arial,sans-serif;color:#248f72}.marker-red{font-family:"Segoe Print","Comic Sans MS",Arial,sans-serif;color:#ba5a58;font-weight:700}
-.speed-column{min-width:84px}.speed-button{min-height:21px;font-size:14px;padding-bottom:0}.speed-target{display:block;width:100%;border:1px solid transparent;background:none;text-align:right;font-size:10px;padding:0 6px 2px;cursor:pointer;border-radius:4px}
+.speed-column{min-width:84px}.speed-button{min-height:21px;font-size:14px;padding-bottom:0}.speed-target{display:block;width:100%;text-align:right;font-size:10px;padding:0 6px 2px}
 .whiteboard-table .qc{background:transparent;color:#348d72;font-family:"Segoe Print","Comic Sans MS",Arial,sans-serif;font-size:12px;font-weight:700}.whiteboard-table .qc.wait{color:#b67d29}
 .whiteboard-table .status{white-space:nowrap}.whiteboard-table .status-cell .board-cell{justify-content:flex-start;padding-left:0}
 .whiteboard-table thead th:nth-child(2){padding-left:5px}
@@ -107,10 +107,7 @@ h1{font-weight:700;letter-spacing:-.025em;color:#1c3947}
 .whiteboard-table tbody tr:hover{background:#f2f8f5}
 .whiteboard-table .machine-head{background:#edf3f0}
 .machine-tag{width:62px;min-width:62px;box-sizing:border-box;height:36px;font-size:17px;font-weight:800;color:#1d3d4a;border-radius:6px}
-.machine-tag::after{content:'⌄';position:absolute;right:4px;top:50%;transform:translateY(-60%);font-size:12px;pointer-events:none;color:#527287}
-.machine-select{appearance:none;width:100%;min-width:0;height:100%;border:0;outline:0;background:transparent;color:inherit;font:inherit;text-align:center;padding:0 12px 0 2px;cursor:pointer}
-.machine-select:focus-visible{outline:2px solid #3775c5;outline-offset:2px}
-.machine-select option{color:#1a4058;background:white}
+.machine-name{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 2px}
 .delete-column{text-align:center}
 .whiteboard-table thead th.delete-column,.whiteboard-table tbody td.delete-column{padding:3px}
 .delete-plan-button{display:inline-grid;place-items:center;width:30px;height:30px;border:1px solid #e5bcbc;border-radius:6px;background:#fff1f1;color:#a44444;font-size:14px}
@@ -258,7 +255,7 @@ h1{color:var(--factory-navy)}
 .whiteboard-table thead th{background:#dceaf2;color:#254f68;border-bottom-color:#bfd3df}
 .whiteboard-table .machine-head{background:#ebf2f6}
 .machine-tag{border-color:#c2d3dc;color:#1a4058}
-.board-cell:hover,.board-cell:focus-visible,.speed-target:hover,.speed-target:focus-visible{background:#e7f3fa;border-color:#a7cde2}
+.board-cell:hover,.board-cell:focus-visible{background:#e7f3fa;border-color:#a7cde2}
 .marker-blue{color:#245f9a}.marker-green{color:#138367}
 .board-bottom-rail{background:linear-gradient(#d3e1e8,#bdced9)}
 .tasks{border-color:#dde8ef}
