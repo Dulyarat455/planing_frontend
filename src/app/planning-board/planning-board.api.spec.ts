@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import Swal from 'sweetalert2';
 import config from '../../config';
 import { PlanningAuthService } from '../services/planning-auth.service';
 import { PlanningBoardComponent } from './planning-board.component';
@@ -145,6 +146,51 @@ describe('PlanningBoardComponent board API', () => {
     expect(board.plans[0].machine).toBe('A6');
     expect(board.plans[0].id).toBe(41);
     expect(board.plans[0].stamping).toBe('D1');
+  });
+
+  it('confirms deletion, sends the board ID and token, then reloads the board', async () => {
+    TestBed.inject(PlanningAuthService).acceptLogin({
+      token: 'jwt-test', id: 7, name: 'Operator', empNo: 'E7', role: 'User',
+      groupId: 3, groupName: 'Lamination', sectionName: 'PD',
+    });
+    const fixture = createBoardFixture();
+    const board = fixture.componentInstance;
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne(endpoint('/api/machine/list')).flush({ results: [{ id: 11, name: 'A6' }] });
+    http.expectOne(endpoint('/api/die/list')).flush({ results: [{ id: 31, name: 'D1' }] });
+    http.expectOne(endpoint('/api/board/list')).flush({ results: [boardRow] });
+    http.expectOne(endpoint('/api/die/listMapDieMachineGroup')).flush({ results: [] });
+    fixture.detectChanges();
+
+    const confirm = spyOn(Swal, 'fire').and.returnValue(Promise.resolve({
+      isConfirmed: false, isDenied: false, isDismissed: true,
+    }));
+    const deleteButton = fixture.nativeElement.querySelector('.delete-plan-button') as HTMLButtonElement;
+    expect(deleteButton.disabled).toBeFalse();
+    deleteButton.click();
+    expect(confirm).toHaveBeenCalled();
+    expect(confirm.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({
+      icon: 'warning', showCancelButton: true,
+    }));
+    await fixture.whenStable();
+    http.expectNone(endpoint('/api/board/delete'));
+
+    confirm.and.returnValue(Promise.resolve({
+      isConfirmed: true, isDenied: false, isDismissed: false,
+    }));
+    deleteButton.click();
+    await fixture.whenStable();
+    const request = http.expectOne(endpoint('/api/board/delete'));
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ transactionMachineId: 41, userId: 7 });
+    expect(request.request.headers.get('Authorization')).toBe('Bearer jwt-test');
+    expect(board.isBoardBusy).toBeTrue();
+    request.flush({ message: 'delete_board_success' });
+    const reload = http.expectOne(endpoint('/api/board/list'));
+    expect(reload.request.body).toEqual({ groupId: 3 });
+    reload.flush({ results: [] });
+    fixture.detectChanges();
+    expect(board.plans).toEqual([]);
   });
 
   it('sends die IDs and changed numeric fields in update, then applies the saved value', () => {

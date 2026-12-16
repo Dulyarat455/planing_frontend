@@ -4,6 +4,7 @@ import { Component, DestroyRef, HostListener, OnDestroy, OnInit } from '@angular
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { finalize, Subscription } from 'rxjs';
+import Swal from 'sweetalert2';
 import config from '../../config';
 import { MachineChangeLogService } from '../services/machine-change-log.service';
 import { PlanningAuthService } from '../services/planning-auth.service';
@@ -134,15 +135,19 @@ interface BoardRow {
   state: string | null;
 }
 
-const boardImageApi = config.apiServer + '/api/board/fullscreen-image';
-const boardImageListApi = config.apiServer + '/api/board/fullscreen-images';
-const machineListApi = config.apiServer + '/api/machine/list';
-const boardListApi = config.apiServer + '/api/board/list';
-const boardCreateApi = config.apiServer + '/api/board/create';
-const boardUpdateApi = config.apiServer + '/api/board/update';
-const groupListApi = config.apiServer + '/api/group/list';
-const dieListApi = config.apiServer + '/api/die/list';
-const dieMappingListApi = config.apiServer + '/api/die/listMapDieMachineGroup';
+// APIs used by the planning board:
+// GET /api/board/fullscreen-images
+// GET /api/board/fullscreen-image/:id
+// POST /api/board/fullscreen-image
+// DELETE /api/board/fullscreen-image/:id
+// GET /api/machine/list
+// POST /api/board/list
+// POST /api/board/create
+// POST /api/board/update
+// POST /api/board/delete
+// GET /api/group/list
+// GET /api/die/list
+// GET /api/die/listMapDieMachineGroup
 const dieFieldByJob: Record<JobField, string> = {
   stamping: 'dieId',
   standby1: 'standByOneDieId',
@@ -384,7 +389,7 @@ export class PlanningBoardComponent implements OnInit, OnDestroy {
 
   private loadMachineRecords(): void {
     this.http
-      .get<{ results: NamedRow[] }>(machineListApi)
+      .get<{ results: NamedRow[] }>(config.apiServer + '/api/machine/list')
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (response) => {
@@ -413,7 +418,7 @@ export class PlanningBoardComponent implements OnInit, OnDestroy {
 
   private loadDieRecords(): void {
     this.http
-      .get<{ results: NamedRow[] }>(dieListApi)
+      .get<{ results: NamedRow[] }>(config.apiServer + '/api/die/list')
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (response) => {
@@ -447,7 +452,7 @@ export class PlanningBoardComponent implements OnInit, OnDestroy {
 
   private loadDieMappings(): void {
     this.http
-      .get<{ results: DieMachineMapping[] }>(dieMappingListApi)
+      .get<{ results: DieMachineMapping[] }>(config.apiServer + '/api/die/listMapDieMachineGroup')
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (response) => {
@@ -608,7 +613,7 @@ export class PlanningBoardComponent implements OnInit, OnDestroy {
     this.plans = [];
     this.refreshUrgencyIndex();
     this.http
-      .get<{ results: NamedRow[] }>(groupListApi)
+      .get<{ results: NamedRow[] }>(config.apiServer + '/api/group/list')
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (response) => {
@@ -648,7 +653,7 @@ export class PlanningBoardComponent implements OnInit, OnDestroy {
     }
     this.boardLoadError = '';
     this.http
-      .post<{ results: BoardRow[] }>(boardListApi, { groupId })
+      .post<{ results: BoardRow[] }>(config.apiServer + '/api/board/list', { groupId })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (response) => {
@@ -742,7 +747,7 @@ export class PlanningBoardComponent implements OnInit, OnDestroy {
     this.isBoardBusy = true;
     this.http
       .post(
-        boardCreateApi,
+        config.apiServer + '/api/board/create',
         { userId, machineId: this.newMachineId, groupId: this.activeGroupId },
         { headers: { Authorization: `Bearer ${token}` } }
       )
@@ -757,6 +762,53 @@ export class PlanningBoardComponent implements OnInit, OnDestroy {
         error: () => {
           this.isBoardBusy = false;
           this.toast('เพิ่มแผนเครื่องไม่สำเร็จ');
+        },
+      });
+  }
+  async deleteBoard(plan: Plan): Promise<void> {
+    if (!this.canEditBoard || !this.boardApiActive || !plan.id) return;
+    const userId = Number(localStorage.getItem('planning_userId'));
+    const token = localStorage.getItem('planning_token');
+    if (!Number.isInteger(userId) || userId <= 0 || !token) {
+      this.toast('กรุณาเข้าสู่ระบบใหม่');
+      return;
+    }
+    const confirmation = await Swal.fire({
+      target: document.querySelector<HTMLElement>('.board-expanded') ?? document.body,
+      icon: 'warning',
+      title: 'ยืนยันการลบแผนเครื่อง',
+      text: `ลบแผนเครื่อง ${plan.machine} ออกจากบอร์ด?`,
+      showCancelButton: true,
+      confirmButtonText: 'ลบแผนเครื่อง',
+      cancelButtonText: 'ยกเลิก',
+      confirmButtonColor: '#b42318',
+      heightAuto: false,
+    });
+    if (!confirmation.isConfirmed || !this.canEditBoard || !this.plans.includes(plan)) return;
+
+    this.isBoardBusy = true;
+    this.boardSaveError = '';
+    this.http
+      .post(
+        config.apiServer + '/api/board/delete',
+        { transactionMachineId: plan.id, userId },
+        { headers: { Authorization: `Bearer ${token}` } }
+      )
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.isBoardBusy = false;
+          this.loadBoard();
+          this.toast('ลบแผนเครื่องแล้ว');
+        },
+        error: (error: HttpErrorResponse) => {
+          this.isBoardBusy = false;
+          const code =
+            typeof error.error?.message === 'string'
+              ? error.error.message
+              : `HTTP ${error.status || 0}`;
+          this.boardSaveError = `ลบแผนเครื่องไม่สำเร็จ (${code})`;
+          this.toast(this.boardSaveError);
         },
       });
   }
@@ -775,7 +827,7 @@ export class PlanningBoardComponent implements OnInit, OnDestroy {
     this.boardSaveError = '';
     this.http
       .post(
-        boardUpdateApi,
+        config.apiServer + '/api/board/update',
         { transactionMachineId: plan.id, userId, ...fields },
         { headers: { Authorization: `Bearer ${token}` } }
       )
@@ -1273,7 +1325,7 @@ export class PlanningBoardComponent implements OnInit, OnDestroy {
 
     this.isUploadingImage = true;
     this.http
-      .post<void>(boardImageApi, file, {
+      .post<void>(config.apiServer + '/api/board/fullscreen-image', file, {
         headers: {
           Authorization: `Bearer ${token}`,
           'Content-Type': file.type,
@@ -1305,7 +1357,7 @@ export class PlanningBoardComponent implements OnInit, OnDestroy {
     if (!token || !window.confirm(`ลบรูป «${image.name}» ออกจากบอร์ด?`)) return;
     this.deletingImageId = image.id;
     this.http
-      .delete<void>(`${boardImageApi}/${encodeURIComponent(image.id)}`, {
+      .delete<void>(`${config.apiServer}/api/board/fullscreen-image/${encodeURIComponent(image.id)}`, {
         headers: { Authorization: `Bearer ${token}` },
       })
       .pipe(
@@ -1339,7 +1391,7 @@ export class PlanningBoardComponent implements OnInit, OnDestroy {
     this.imageListError = '';
     if (this.fullscreenPanel === 'image') this.clearFullscreenImage();
     this.imageListRequest = this.http
-      .get<{ images: BoardImage[] }>(boardImageListApi)
+      .get<{ images: BoardImage[] }>(config.apiServer + '/api/board/fullscreen-images')
       .pipe(
         finalize(() => {
           this.isLoadingImageList = false;
@@ -1425,7 +1477,7 @@ export class PlanningBoardComponent implements OnInit, OnDestroy {
   }
 
   private getBoardImageFile(image: BoardImage) {
-    return this.http.get(`${boardImageApi}/${encodeURIComponent(image.id)}`, {
+    return this.http.get(`${config.apiServer}/api/board/fullscreen-image/${encodeURIComponent(image.id)}`, {
       responseType: 'blob',
     });
   }

@@ -162,13 +162,6 @@
           @if (isBoardFullscreen && fullscreenPanel === 'board') {
             <ng-container [ngTemplateOutlet]="fullscreenPanelMenu" [ngTemplateOutletContext]="{ menuId: 'board-panel-menu' }" />
           }
-          @if (canEdit && boardApiActive) {
-            <select class="sorting-select" [(ngModel)]="newMachineId" aria-label="เลือกเครื่องจักรเพื่อเพิ่มแผน">
-              <option [ngValue]="0">เลือกเครื่องจักร</option>
-              @for (machine of availableMachines; track machine.id) { <option [ngValue]="machine.id">{{ machine.name }}</option> }
-            </select>
-            <button type="button" class="btn secondary" [disabled]="!newMachineId || isBoardBusy || isBoardLoading" (click)="createBoard()">เพิ่มเครื่อง</button>
-          }
           @if (activeGroupId) {
             <button type="button" class="btn secondary" [disabled]="isBoardLoading || isBoardBusy" (click)="loadBoard()" aria-label="โหลดแผนเครื่องจักรใหม่">รีเฟรช</button>
           }
@@ -199,6 +192,24 @@
           </button>
         </div>
       </div>
+      @if (canEdit && boardApiActive) {
+        <div class="board-machine-add" role="group" aria-label="เพิ่มเครื่องในแผน">
+          <div class="board-machine-add-label">
+            <span class="board-machine-add-icon"><i class="fas fa-plus" aria-hidden="true"></i></span>
+            <span><strong>เพิ่มเครื่องในแผน</strong><small>เลือกเครื่องจักรที่ต้องการเพิ่มลงตาราง</small></span>
+          </div>
+          <div class="board-machine-add-controls">
+            <label for="board-new-machine">เครื่องจักร</label>
+            <select id="board-new-machine" [(ngModel)]="newMachineId">
+              <option [ngValue]="0">เลือกเครื่องจักร</option>
+              @for (machine of availableMachines; track machine.id) { <option [ngValue]="machine.id">{{ machine.name }}</option> }
+            </select>
+            <button type="button" class="board-machine-add-button" [disabled]="!newMachineId || isBoardBusy || isBoardLoading" (click)="createBoard()">
+              <i class="fas fa-plus" aria-hidden="true"></i> เพิ่มเครื่อง
+            </button>
+          </div>
+        </div>
+      }
       <div class="board-legend">
         @for(option of statusOptions; track option.value){
         <span><i class="legend-pin" [style.background-color]="option.color"></i> {{ option.label }}</span>
@@ -605,9 +616,9 @@
                 </td>
               }
               <td class="delete-column">
-                <button type="button" class="delete-plan-button" disabled
+                 <button type="button" class="delete-plan-button" [disabled]="!canEditBoard || !boardApiActive || !plan.id" (click)="deleteBoard(plan)"
                   [attr.aria-label]="'ลบแผนเครื่อง ' + plan.machine"
-                  title="รอระบบลบแผน"><i class="fas fa-trash-alt" aria-hidden="true"></i></button>
+                   [title]="canEditBoard && boardApiActive && plan.id ? 'ลบแผนเครื่อง' : 'ไม่สามารถลบแผนเครื่องได้'"><i class="fas fa-trash-alt" aria-hidden="true"></i></button>
               </td>
             </tr>
             } @if(visiblePlans.length===0){
