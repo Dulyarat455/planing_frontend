@@ -1,97 +1,85 @@
-import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import config from '../../config';
 import { ConfirmDieComponent } from './confirm-die.component';
 
-const storageKey = 'confirm-die-demo-v1';
+const listUrl = config.apiServer + '/api/die/listDieConfirm';
+const updateUrl = config.apiServer + '/api/die/updateDieConfirm';
+const rows = [
+  { dieId: 10, dieName: 'D-10', dieState: 'false', groupId: 1, groupName: 'A', machine: 'A6', piority: 'stamping' },
+  { dieId: 10, dieName: 'D-10', dieState: 'false', groupId: 2, groupName: 'B', machine: 'A6', piority: 'stamping' },
+  { dieId: 20, dieName: 'D-20', dieState: 'true', groupId: 2, groupName: 'B', machine: 'B10', piority: 'standby' },
+  { dieId: 30, dieName: 'D-30', dieState: null, groupId: null, groupName: '', machine: '', piority: '' },
+];
 
 describe('ConfirmDieComponent', () => {
+  let fixture: ComponentFixture<ConfirmDieComponent>;
+  let component: ConfirmDieComponent;
+  let http: HttpTestingController;
+
   beforeEach(async () => {
-    localStorage.removeItem(storageKey);
-    await TestBed.configureTestingModule({ imports: [ConfirmDieComponent] }).compileComponents();
+    localStorage.setItem('planning_token', 'test-token');
+    localStorage.setItem('planning_userId', '42');
+    await TestBed.configureTestingModule({
+      imports: [ConfirmDieComponent],
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    }).compileComponents();
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(ConfirmDieComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
   });
 
-  afterEach(() => localStorage.removeItem(storageKey));
-
-  it('toggles each die between ready and not ready from its status switch', () => {
-    const fixture = TestBed.createComponent(ConfirmDieComponent);
-    const board = fixture.componentInstance;
-    fixture.detectChanges();
-    expect(board.filtered().some(die => die.id === 'REQ-006')).toBeTrue();
-    expect(board.records().every(die => die.status === 'ready' || die.status === 'hold')).toBeTrue();
-    expect(board.counts()).toEqual({ all: 6, ready: 1, hold: 5 });
-    const statusFilter = fixture.nativeElement.querySelector('.status-field select') as HTMLSelectElement;
-    expect(Array.from(statusFilter.options, option => option.value)).toEqual(['all', 'hold', 'ready']);
-
-    const statusSwitch = () => fixture.nativeElement.querySelector(
-      'button[role="switch"][aria-label="ความพร้อมแม่พิมพ์ LM-2048"]',
-    ) as HTMLButtonElement;
-    expect(statusSwitch().getAttribute('aria-checked')).toBe('false');
-
-    statusSwitch().click();
-    fixture.detectChanges();
-    expect(board.records().find(die => die.id === 'REQ-001')?.status).toBe('ready');
-    expect(statusSwitch().getAttribute('aria-checked')).toBe('true');
-    expect(board.records().find(die => die.id === 'REQ-002')?.status).toBe('hold');
-    expect(board.counts().ready).toBe(2);
-    expect(board.filtered().some(die => die.id === 'REQ-001')).toBeTrue();
-
-    board.setStatusFilter('ready');
-    fixture.detectChanges();
-    statusSwitch().click();
-    fixture.detectChanges();
-    expect(board.records().find(die => die.id === 'REQ-001')?.status).toBe('hold');
-    expect(board.counts().hold).toBe(5);
-    expect(board.counts().ready).toBe(1);
-    expect(board.filtered().some(die => die.id === 'REQ-001')).toBeFalse();
-
-    board.setStatusFilter('hold');
-    fixture.detectChanges();
-    expect(board.filtered().some(die => die.id === 'REQ-001')).toBeTrue();
-    statusSwitch().click();
-    fixture.detectChanges();
-    expect(board.records().find(die => die.id === 'REQ-001')?.status).toBe('ready');
-    expect(JSON.parse(localStorage.getItem(storageKey) || '{}')['REQ-001'].status).toBe('ready');
-    const restored = TestBed.createComponent(ConfirmDieComponent);
-    restored.detectChanges();
-    expect(restored.componentInstance.records()
-      .find(die => die.id === 'REQ-001')?.status).toBe('ready');
+  afterEach(() => {
+    http.verify();
+    localStorage.removeItem('planning_token');
+    localStorage.removeItem('planning_userId');
   });
 
-  it('lets a confirmed die change status from its detail panel', () => {
-    const fixture = TestBed.createComponent(ConfirmDieComponent);
-    const board = fixture.componentInstance;
-    fixture.detectChanges();
-    board.setStatusFilter('ready');
-    board.selectDie(board.records().find(die => die.id === 'REQ-005')!);
+  it('loads and filters the API rows without sample records', () => {
+    expect(component.records()).toEqual([]);
+    http.expectOne({ method: 'GET', url: listUrl }).flush({ results: rows });
     fixture.detectChanges();
 
-    (fixture.nativeElement.querySelector('.detail-card .hold-button') as HTMLButtonElement).click();
-    fixture.detectChanges();
-    expect(board.holdDialog?.nativeElement.open).toBeTrue();
-    board.note = 'ต้องตรวจซ้ำ';
-    fixture.detectChanges();
-    (fixture.nativeElement.querySelector('.dialog-actions .hold-button') as HTMLButtonElement).click();
-    fixture.detectChanges();
-    expect(board.records().find(die => die.id === 'REQ-005')?.status).toBe('hold');
-    expect(board.records().find(die => die.id === 'REQ-005')?.decisionNote).toBe('ต้องตรวจซ้ำ');
-    expect(board.filtered().some(die => die.id === 'REQ-005')).toBeFalse();
+    expect(component.counts()).toEqual({ all: 3, ready: 1, hold: 2 });
+    expect(component.records().map(die => die.dieId)).toEqual([10, 20, 30]);
+    expect(component.groups().map(group => group.id)).toEqual([1, 2]);
+    expect(component.records()[0].dieName).toBe('D-10');
+    expect(component.records()[0].status).toBe('hold');
+    expect(fixture.nativeElement.textContent).toContain('Stamping');
+    expect(fixture.nativeElement.textContent).not.toContain('ข้อมูลตัวอย่าง');
 
-    board.setStatusFilter('hold');
-    board.selectDie(board.records().find(die => die.id === 'REQ-005')!);
-    fixture.detectChanges();
-    expect(board.filtered().some(die => die.id === 'REQ-005')).toBeTrue();
-    (fixture.nativeElement.querySelector('.detail-card .ready-button') as HTMLButtonElement).click();
-    fixture.detectChanges();
-    expect(board.records().find(die => die.id === 'REQ-005')?.status).toBe('ready');
-    expect(board.records().find(die => die.id === 'REQ-005')?.decisionNote).toBeUndefined();
-    expect(board.records().find(die => die.id === 'REQ-006')?.status).toBe('hold');
+    component.setGroupFilter('2');
+    expect(component.filtered().length).toBe(1);
+    component.setStatusFilter('ready');
+    expect(component.filtered().map(die => die.dieId)).toEqual([20]);
   });
 
-  it('treats an old pending sample as not ready', () => {
-    localStorage.setItem(storageKey, JSON.stringify({ 'REQ-001': { status: 'pending' } }));
-    const fixture = TestBed.createComponent(ConfirmDieComponent);
-    fixture.detectChanges();
-    const board = fixture.componentInstance;
-    expect(board.records().find(die => die.id === 'REQ-001')?.status).toBe('hold');
-    expect(board.records().every(die => die.status === 'ready' || die.status === 'hold')).toBeTrue();
+  it('posts the new state and updates the die only after success', () => {
+    http.expectOne({ method: 'GET', url: listUrl }).flush({ results: rows });
+    component.toggleStatus(component.records()[0]);
+    const request = http.expectOne({ method: 'POST', url: updateUrl });
+    expect(request.request.body).toEqual({ dieId: 10, dieState: 'true', userId: 42 });
+    expect(request.request.headers.get('Authorization')).toBe('Bearer test-token');
+    expect(component.records()[0].status).toBe('hold');
+
+    request.flush({ data: { die: { state: 'true' } } });
+    expect(component.records().find(die => die.dieId === 10)?.status).toBe('ready');
+    expect(component.records().find(die => die.dieId === 20)?.status).toBe('ready');
+    expect(component.counts()).toEqual({ all: 3, ready: 2, hold: 1 });
+  });
+
+  it('keeps the server state on a failed update and supports an empty list', () => {
+    http.expectOne({ method: 'GET', url: listUrl }).flush({ results: rows });
+    component.toggleStatus(component.records()[0]);
+    http.expectOne({ method: 'POST', url: updateUrl }).flush({ message: 'failed' }, { status: 500, statusText: 'Server Error' });
+    expect(component.records()[0].status).toBe('hold');
+    expect(component.saveError()).toContain('ไม่สำเร็จ');
+
+    component.loadDieConfirm();
+    http.expectOne({ method: 'GET', url: listUrl }).flush({ results: [] });
+    expect(component.records()).toEqual([]);
+    expect(component.counts()).toEqual({ all: 0, ready: 0, hold: 0 });
   });
 });
